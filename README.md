@@ -46,3 +46,13 @@ Para remover: `delete from public.membros where email = 'colega@empresa.com';`
 ## Atualizar o app
 
 Depois de mudar os arquivos, aumente a versão em `sw.js` (`const CACHE = 'nfe-v2'`) para que os aparelhos baixem a versão nova.
+
+## Busca do valor na SEFAZ (certificado A1)
+
+Com o certificado digital A1 da empresa (botão **Certificado** no topo do app), ao escanear ou colar a chave da nota o app consulta a SEFAZ (serviço NFeDistribuicaoDFe, consulta por chave) e preenche fornecedor, data e **valor total**. Se a SEFAZ já entregar a nota completa, as parcelas (duplicatas) também vêm, e cada boleto escaneado depois completa a parcela correspondente.
+
+- `supabase/functions/certificado`: envia, mostra e remove o certificado. O .pfx e a senha ficam no Vault do Supabase (criptografados) e só as funções do servidor os leem.
+- `supabase/functions/consultar-nfe`: faz a consulta com o certificado e guarda o resultado em `consultas_sefaz` para não repetir pedidos.
+- `supabase/certificado.sql`: funções do Vault e tabela de consultas.
+
+Antes da manifestação do destinatário, a SEFAZ entrega só o **resumo** da nota (que já tem o valor total). O app não registra manifestação (Ciência da Operação) automaticamente.

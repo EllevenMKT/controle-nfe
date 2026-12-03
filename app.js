@@ -66,6 +66,7 @@ async function enter(session){
   show('vApp');
   const c=ls.get(cacheKey(),null);if(c&&!loaded){NF=c.NF;BO=c.BO;loaded=true;render()}
   await loadAll();
+  loadCert();
   if(!chan){chan=sb.channel('mudancas')
     .on('postgres_changes',{event:'*',schema:'public',table:'nfes'},reloadSoon)
     .on('postgres_changes',{event:'*',schema:'public',table:'boletos'},reloadSoon).subscribe()}
@@ -212,6 +213,49 @@ async function nomeFornecedor(cnpj){
   if(nomeCache[cnpj])return nomeCache[cnpj];
   try{const r=await fetch('https://brasilapi.com.br/api/cnpj/v1/'+cnpj);if(!r.ok)return '';const j=await r.json();const nome=j.nome_fantasia||j.razao_social||'';if(nome){nomeCache[cnpj]=nome;ls.set('nfe.cnpj',nomeCache)}return nome}catch(e){return ''}}
 
+/* ---------- certificado digital e consulta à SEFAZ ---------- */
+let CERT=null; // {cnpj,nome,validade,uf,...} ou null
+async function fn(name,opts){try{const {data,error}=await sb.functions.invoke(name,opts||{});if(error){let b=null;try{b=await error.context.json()}catch(e){}return b||{erro:'Não foi possível falar com o servidor. Verifique a internet.'}}return data}catch(e){return {erro:'Não foi possível falar com o servidor. Verifique a internet.'}}}
+async function loadCert(){const r=await fn('certificado',{method:'GET'});CERT=r&&!r.erro?r.certificado:CERT;return r}
+const UFS=[['12','AC'],['27','AL'],['16','AP'],['13','AM'],['29','BA'],['23','CE'],['53','DF'],['32','ES'],['52','GO'],['21','MA'],['51','MT'],['50','MS'],['31','MG'],['15','PA'],['25','PB'],['41','PR'],['26','PE'],['22','PI'],['33','RJ'],['24','RN'],['43','RS'],['11','RO'],['14','RR'],['42','SC'],['35','SP'],['28','SE'],['17','TO']];
+const cnpjFmt=c=>String(c||'').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');
+async function certForm(){
+  open(`<h2>Certificado digital (A1)</h2><p class="sub">Com o certificado da empresa, o app busca na SEFAZ o valor da nota assim que você escaneia a chave. O arquivo fica guardado criptografado no servidor e é usado só para consultar notas destinadas à empresa.</p><div id="certBox" style="margin:16px 0"><div class="empty">Verificando…</div></div>
+  <form id="f" autocomplete="off"><fieldset><legend id="certLeg">Enviar certificado</legend><div class="g" style="margin:6px 0 0">
+  <label class="w">Arquivo do certificado (.pfx ou .p12)<input type="file" id="pfx" accept=".pfx,.p12,application/x-pkcs12" required></label>
+  <label>Senha do certificado<input type="password" id="senha" autocomplete="off" required></label>
+  <label>Estado (UF) da empresa<select id="uf" required><option value="">Escolha…</option>${UFS.map(([c,s])=>`<option value="${c}">${s}</option>`).join('')}</select></label></div>
+  <p class="sub" style="font-size:14px;margin:10px 0 0">Use somente com autorização da empresa dona do certificado.</p></fieldset>
+  <div class="foot" style="margin-top:16px"><button type="button" id="cancel">Fechar</button><button class="pri">Enviar certificado</button></div></form>`);
+  $('#cancel').onclick=close;
+  const show=c=>{const box=dlg.querySelector('#certBox');if(!box)return;
+    if(!c){box.innerHTML='<div class="empty">Nenhum certificado configurado.</div>';return}
+    const venc=new Date(c.validade),dias=Math.round((venc-new Date())/864e5);
+    box.innerHTML=`<div class="ai" style="grid-template-columns:auto minmax(0,1fr) auto"><i class="dot ${dias<0?'venc':dias<=30?'prox':'aberto'}"></i><div><strong>${esc(c.nome||'Certificado')}</strong><br><span class="m">CNPJ ${esc(cnpjFmt(c.cnpj))} · UF ${esc((UFS.find(u=>u[0]==c.uf)||[])[1]||c.uf)} · válido até ${venc.toLocaleDateString('pt-BR')}${dias<0?' (vencido)':dias<=30?` (vence em ${dias} dias)`:''}</span><br><span class="m">Enviado por ${esc(c.enviado_por||'')}</span></div><button type="button" class="sm dng" id="certDel">Remover</button></div>`;
+    dlg.querySelector('#certLeg').textContent='Trocar certificado';
+    dlg.querySelector('#certDel').onclick=()=>confirmDlg('Remover o certificado digital?',async()=>{const r=await fn('certificado',{method:'DELETE'});if(r.erro){toast(r.erro);throw 0}CERT=null;toast('Certificado removido')})};
+  const r=await loadCert();if(r.erro)dlg.querySelector('#certBox').innerHTML=`<div class="note">${esc(r.erro)}</div>`;else show(CERT);
+  $('#f').onsubmit=async e=>{e.preventDefault();const file=dlg.querySelector('#pfx').files[0];if(!file)return;
+    if(file.size>100000){toast('Arquivo grande demais para um certificado A1.');return}
+    const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(file)});
+    const btn=dlg.querySelector('button.pri');btn.disabled=true;btn.textContent='Enviando…';
+    const r=await fn('certificado',{method:'POST',body:{pfx:b64,senha:dlg.querySelector('#senha').value,uf:dlg.querySelector('#uf').value}});
+    btn.disabled=false;btn.textContent='Enviar certificado';
+    if(r.erro){toast(r.erro);return}
+    CERT=r.certificado;dlg.querySelector('#senha').value='';dlg.querySelector('#pfx').value='';show(CERT);toast('Certificado salvo')};
+}
+$('#certBtn').onclick=certForm;
+
+async function buscarSefaz(chave){
+  const r=await fn('consultar-nfe',{body:{chave}});
+  if(r.erro)return {msg:r.semCertificado?'':r.erro};
+  const st=String(r.cstat||'');
+  if(r.nota)return {nota:r.nota};
+  if(st=='137'||st=='632'||st=='640')return {msg:'A SEFAZ ainda não liberou esta nota para o CNPJ da empresa. Isso pode levar alguns minutos depois da emissão, ou a nota não é destinada a ela. Digite o valor.'};
+  if(st=='656')return {msg:'A SEFAZ bloqueou novas consultas por excesso de pedidos. Tente de novo daqui a 1 hora.'};
+  return {msg:`SEFAZ: ${r.motivo||'sem resposta'}${st?` (${st})`:''}`};
+}
+
 /* ================= formulários ================= */
 const ov=$('#ov'),dlg=$('#dlg');
 const open=h=>{dlg.innerHTML=h;ov.classList.add('on');setTimeout(()=>dlg.querySelector('[data-first]')?.focus()||dlg.querySelector('input,select')?.focus(),30)};
@@ -222,11 +266,12 @@ const setv=(id,x)=>{const el=dlg.querySelector('#'+id);if(el)el.value=x};
 const busy=(on,btn)=>{const b=btn||dlg.querySelector('button.pri');if(b){b.disabled=on;if(on){b.dataset.t=b.textContent;b.textContent='Salvando…'}else if(b.dataset.t)b.textContent=b.dataset.t}};
 const parseMsg=(cls,html)=>{const el=dlg.querySelector('#parse');el.className='parse '+cls;el.innerHTML=html};
 
-function nfForm(id){const n=id?NF[id]:{emissao:iso(today())};const d1=new Date(today());d1.setDate(d1.getDate()+30);
+let parcelasSefaz=[];
+function nfForm(id){parcelasSefaz=[];const n=id?NF[id]:{emissao:iso(today())};const d1=new Date(today());d1.setDate(d1.getDate()+30);
   open(`<h2>${id?'Editar nota fiscal':'Nova nota fiscal'}</h2><form id="f" autocomplete="off"><div class="g">
   <div class="w"><label for="chave">Chave de acesso <span class="m">(opcional — escaneie, cole ou digite)</span></label>
     <div class="codebox"><input id="chave" data-first inputmode="numeric" value="${esc(n.chave)}" placeholder="44 dígitos do código de barras da DANFE"><button type="button" id="scanNf">Escanear</button></div>
-    <div id="parse" class="parse"></div></div>
+    <div id="parse" class="parse"></div><div id="sefaz" class="parse"></div></div>
   <label>Número *<input id="numero" required value="${esc(n.numero)}" inputmode="numeric"></label><label>Série<input id="serie" value="${esc(n.serie)}"></label>
   <label class="w">Fornecedor / emitente *<input id="emitente" required value="${esc(n.emitente)}"></label>
   <label>CNPJ<input id="cnpj" value="${esc(n.cnpj)}" inputmode="numeric"></label><label>Data de emissão<input id="emissao" type="date" value="${esc(n.emissao)}"></label>
@@ -246,6 +291,16 @@ function nfForm(id){const n=id?NF[id]:{emissao:iso(today())};const d1=new Date(t
     const e=toD(v('emissao')),t=today();if(!id&&(!e||e.getMonth()+1!=r.mes||e.getFullYear()!=r.ano))setv('emissao',(t.getMonth()+1==r.mes&&t.getFullYear()==r.ano)?iso(t):`${r.ano}-${String(r.mes).padStart(2,'0')}-01`);
     parseMsg(r.valida?'ok':'bad',`${r.valida?'Chave válida':'Atenção: o dígito verificador não confere — confira a chave'} · ${r.modelo} ${esc(r.numero)} série ${esc(r.serie)} · ${r.uf} · ${String(r.mes).padStart(2,'0')}/${r.ano}`+
       (dup?`<br><strong>Esta nota já foi lançada.</strong> <button type="button" class="link" data-open-nf="${dup[0]}">Abrir a nota</button>`:''));
+    const sz=dlg.querySelector('#sefaz');parcelasSefaz=[];
+    if(CERT&&!id&&!dup&&r.valida){sz.className='parse';sz.textContent='Buscando a nota na SEFAZ…';const vEl=dlg.querySelector('#valor');if(vEl&&!vEl.value)vEl.placeholder='Buscando…';
+      const res=await buscarSefaz(r.chave);if(ch.value!=r.chave||!dlg.querySelector('#sefaz'))return;if(vEl)vEl.placeholder='0,00';
+      if(res.nota){const nt=res.nota;
+        if(nt.valor>0)setv('valor',nt.valor.toFixed(2).replace('.',','));if(nt.emitente)setv('emitente',nt.fantasia||nt.emitente);if(nt.emissao)setv('emissao',nt.emissao);
+        parcelasSefaz=(nt.parcelas||[]).filter(p=>p.vencimento&&p.valor>0);
+        sz.className='parse ok';sz.innerHTML=`Dados da SEFAZ: ${esc(nt.emitente)} · ${money(nt.valor)}${nt.situacao&&nt.situacao!='autorizada'?` · <strong style="color:var(--mag)">nota ${esc(nt.situacao)}</strong>`:''}`+
+          (parcelasSefaz.length?`<br><label class="ck" style="font-weight:400;margin-top:6px"><input type="checkbox" id="usarParc" checked> Criar ${parcelasSefaz.length} ${pl(parcelasSefaz.length,'parcela','parcelas')} da nota (${parcelasSefaz.map(p=>br(p.vencimento)+' '+money(p.valor)).join(' · ')}) — depois é só escanear cada boleto</label>`:'');
+        if(!parcelasSefaz.length)dlg.querySelector('#f button.pri')?.focus();return}
+      sz.className=res.msg?'parse bad':'parse';sz.textContent=res.msg||''}
     if(!v('emitente')){setv('emitente','');dlg.querySelector('#emitente').placeholder='Buscando fornecedor…';const nome=await nomeFornecedor(r.cnpj);const el=dlg.querySelector('#emitente');if(el){el.placeholder='';if(nome&&!el.value)el.value=nome}}
     if(!v('valor'))dlg.querySelector('#valor')?.focus()};
   ch.addEventListener('input',onChave);
@@ -261,6 +316,9 @@ function nfForm(id){const n=id?NF[id]:{emissao:iso(today())};const d1=new Date(t
         for(let i=0;i<p;i++){const d=toD(v('v1'));d.setDate(d.getDate()+iv*i);const cents=i==p-1?c-base*(p-1):base;
           list.push([uid(),{nfeId:nid,parcela:p>1?`${i+1}/${p}`:'',valor:cents/100,venc:iso(d),banco:'',linha:'',pago:false,pagoEm:'',obs:''}])}
         await putBos(list)}
+      if(!id&&!gerou&&parcelasSefaz.length&&dlg.querySelector('#usarParc')?.checked){gerou=true;const q=parcelasSefaz.length;
+        await putBos(parcelasSefaz.map((p,i)=>[uid(),{nfeId:nid,parcela:q>1?`${i+1}/${q}`:'',valor:p.valor,venc:p.vencimento,banco:'',linha:'',pago:false,pagoEm:'',obs:''}]));
+        toast('Nota e parcelas lançadas');boForm(null,nid);return}
       toast(id?'Nota atualizada':'Nota lançada');if(!id&&!gerou)boForm(null,nid);else close()}catch(e){busy(false)}};
 }
 
@@ -284,21 +342,26 @@ function boForm(id,nfeId){const b=id?BO[id]:{nfeId:nfeId||'',venc:'',pago:false}
   const falta=()=>{const nid=sel.value,el=dlg.querySelector('#falta');if(!nid){el.textContent='';return}const n=NF[nid],soma=bosOf(nid).filter(([k])=>k!=id).reduce((s,[,x])=>s+(+x.valor||0),0),f=Math.round(((+n.valor||0)-soma)*100)/100;
     el.textContent=` ${qtd(nid)} ${pl(qtd(nid),'boleto lançado','boletos lançados')} · ${f>0?'faltam '+money(f)+' para fechar a nota':f<0?'boletos já passam '+money(-f)+' do valor da nota':'nota completa'}`;};
   sel.onchange=falta;falta();
+  let matchId=null;
   const li=dlg.querySelector('#linha');noEnter(li);
   const onCode=()=>{const r=Codigos.lerBoleto(li.value);
     if(!r.ok){parseMsg(r.erro?'bad':'',esc(r.erro));return}
     li.value=r.linhaFmt;
     if(r.valor>0)setv('valor',String(r.valor.toFixed(2)).replace('.',','));if(r.venc)setv('venc',r.venc);if(r.banco&&!v('banco'))setv('banco',r.banco);
     const dup=Object.entries(BO).find(([k,x])=>k!=id&&(x.linha||'').replace(/\D/g,'')==r.linha);
+    matchId=null;
+    if(!id&&sel.value&&!dup){const m=Object.entries(BO).find(([k,x])=>x.nfeId==sel.value&&!x.linha&&!x.pago&&Math.abs((+x.valor||0)-r.valor)<0.01&&(!r.venc||x.venc==r.venc));
+      if(m){matchId=m[0];if(m[1].parcela&&!v('parcela'))setv('parcela',m[1].parcela)}}
     parseMsg(r.valida?'ok':'bad',`${r.valida?'Código válido':'Atenção: os dígitos verificadores não conferem — confira o código'} · ${esc(r.banco||'Convênio')} · ${r.valor>0?money(r.valor):'valor não informado'} · ${r.venc?'vence '+br(r.venc):'sem vencimento no código'}`+
-      (dup?`<br><strong>Este boleto já foi lançado</strong> (${esc(nfLabel(nfOf(dup[1])))}, ${br(dup[1].venc)}).`:''))};
+      (dup?`<br><strong>Este boleto já foi lançado</strong> (${esc(nfLabel(nfOf(dup[1])))}, ${br(dup[1].venc)}).`:'')+
+      (matchId?`<br>Vai completar a parcela ${esc(BO[matchId].parcela||'')} desta nota, que já estava lançada.`:''))};
   li.addEventListener('input',onCode);if(b.linha)onCode();
   $('#scanBo').onclick=()=>scan('Escanear o boleto',d=>{const r=Codigos.lerBoleto(d);if(!r.ok||!r.valida)return false;li.value=d;onCode();return true});
   $('#pago').onchange=e=>{if(e.target.checked&&!v('pagoEm'))$('#pagoEm').value=iso(today())};
   if(id)$('#delBoB').onclick=()=>confirmDlg('Excluir este boleto?',async()=>{await delBo(id);toast('Boleto excluído')});
   const save=async(next,btn)=>{const val=parseVal(v('valor'));if(isNaN(val)){toast('Valor inválido');return}if(!v('venc')){toast('Informe o vencimento');return}
     const pago=$('#pago').checked;const obj={nfeId:v('nfeId'),valor:val,venc:v('venc'),parcela:v('parcela'),banco:v('banco'),linha:v('linha'),pago,pagoEm:pago?(v('pagoEm')||iso(today())):'',obs:v('obs')};
-    busy(true,btn);try{await putBo(id||uid(),obj);toast(id?'Boleto atualizado':'Boleto lançado');if(next)boForm(null,obj.nfeId);else close()}catch(e){busy(false,btn)}};
+    busy(true,btn);try{await putBo(id||matchId||uid(),obj);toast(id?'Boleto atualizado':'Boleto lançado');if(next)boForm(null,obj.nfeId);else close()}catch(e){busy(false,btn)}};
   $('#f').onsubmit=e=>{e.preventDefault();save(false)};
   if(!id)$('#saveNext').onclick=e=>{if(dlg.querySelector('#f').reportValidity())save(true,e.currentTarget)};
 }
