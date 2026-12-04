@@ -1,6 +1,6 @@
 
 /* VOICE: calm, exact back-office tool; the finding (what is late, what is due) leads.
-   IDEA: a survey map of the month — due dates plotted along a scale like stations on a route.
+   IDEA: a payment agenda — one plain row per period (late, today, this week…) with count, amount and a bar.
    PICTURE: 30-day ruler with every open boleto pinned on its day, overdue piled at the left margin.
    COLOUR and TYPE: survey-map palette (sea band, paper land, contour brown for "soon", magenta for "late"); Overpass.
    LAYOUT: sea band with finding + map + KPI legend; alerts list; tabbed tables for boletos and notas. */
@@ -81,3 +81,13 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .codebox{display:flex;gap:8px;margin-top:4px}.codebox input{flex:1;font:500 15px 'Overpass Mono',monospace;letter-spacing:.02em}.codebox button{flex:none}
 .parse{font-size:14px;margin-top:6px;min-height:0}.parse.ok{color:var(--sea2)}.parse.bad{color:var(--mag)}
 label.btn{cursor:pointer}details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.agh{font-size:20px;margin:2px 0 2px}
+.agenda{display:grid;gap:6px}
+.ag{all:unset;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"d t v" "d b b";column-gap:12px;row-gap:6px;align-items:center;padding:10px 12px;border-radius:12px;cursor:pointer;min-height:44px}
+.ag:hover{background:color-mix(in srgb,var(--sea) 45%,transparent)}.ag:focus-visible{outline:3px solid var(--sea2);outline-offset:1px}
+.ag.vazio{cursor:default;opacity:.55}.ag.vazio:hover{background:none}
+.ag .dot{grid-area:d;background:var(--line)}.ag .dot.venc{background:var(--mag)}.ag .dot.prox{background:var(--brown)}.ag .dot.aberto{background:var(--sea2)}
+.agt{grid-area:t;display:flex;flex-direction:column;line-height:1.3}.agt .m{font-size:14px;color:var(--mute)}
+.agv{grid-area:v;font-weight:800;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.agv.venc{color:var(--mag)}.agv.prox{color:var(--brown)}
+.agb{grid-area:b;height:8px;border-radius:99px;background:color-mix(in srgb,var(--line) 60%,transparent);overflow:hidden}
+.agb i{display:block;height:100%;border-radius:99px;background:var(--sea2)}.agb i.venc{background:var(--mag)}.agb i.prox{background:var(--brown)}

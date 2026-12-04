@@ -115,8 +115,7 @@ function renderTop(){
   const parts=[];if(v.length)parts.push(`${v.length} ${pl(v.length,'boleto vencido','boletos vencidos')}`);if(p.length)parts.push(`${p.length} ${pl(p.length,'vence','vencem')} nos próximos ${alertDays} dias`);
   $('#finding').textContent=!loaded?'Controle de NF-e e boletos':parts.length?parts.join(' · '):ab.length?'Nenhum boleto vencido ou próximo do vencimento':'Controle de NF-e e boletos';
   const nn=Object.keys(NF).length;
-  $('#kpis').innerHTML=[['v','Vencidos',sum(v),`${v.length} ${pl(v.length,'boleto','boletos')}`],['p',`Vencem em até ${alertDays} dias`,sum(p),`${p.length} ${pl(p.length,'boleto','boletos')}`],
-    ['','Total em aberto',sum(ab),`${ab.length} ${pl(ab.length,'boleto','boletos')} · ${nn} ${pl(nn,'nota','notas')}`],['','Pago neste mês',sum(mes),`${mes.length} ${pl(mes.length,'boleto','boletos')}`]]
+  $('#kpis').innerHTML=[['','Total a pagar',sum(ab),`${ab.length} ${pl(ab.length,'boleto em aberto','boletos em aberto')} · ${nn} ${pl(nn,'nota','notas')}`],['','Pago neste mês',sum(mes),`${mes.length} ${pl(mes.length,'boleto','boletos')}`]]
     .map(([c,l,val,s])=>`<div class="k ${c}"><span>${l}</span><b>${money(val)}</b><span>${s}</span></div>`).join('');
 }
 
@@ -129,12 +128,13 @@ function renderAlerts(){
 }
 
 const FILTS=[['abertos','Em aberto'],['venc','Vencidos'],['prox','Próximos'],['pago','Pagos'],['todos','Todos']];
-function boFiltered(){const q=$('#qB').value.trim().toLowerCase();
-  return Object.entries(BO).filter(([,b])=>{const k=st(b).k;return filt=='todos'||(filt=='abertos'?k!='pago':k==filt)})
+function boFiltered(){const q=$('#qB').value.trim().toLowerCase(),fx=FAIXAS.find(f=>'faixa:'+f.k==filt);
+  return Object.entries(BO).filter(([,b])=>{if(fx)return naFaixa(fx,b);const k=st(b).k;return filt=='todos'||(filt=='abertos'?k!='pago':k==filt)})
     .filter(([,b])=>{if(!q)return true;const n=nfOf(b)||{};return[n.numero,n.emitente,n.cnpj,b.banco,b.linha,b.parcela,b.obs].join(' ').toLowerCase().includes(q)})
     .sort((a,b)=>filt=='pago'?(b[1].pagoEm||'').localeCompare(a[1].pagoEm||''):(a[1].venc||'').localeCompare(b[1].venc||''))}
 function renderB(){
-  $('#chips').innerHTML=FILTS.map(([k,l])=>`<button class="chip" aria-pressed="${filt==k}" data-f="${k}">${l}</button>`).join('');
+  const fx=FAIXAS.find(f=>'faixa:'+f.k==filt);
+  $('#chips').innerHTML=FILTS.map(([k,l])=>`<button class="chip" aria-pressed="${filt==k}" data-f="${k}">${l}</button>`).join('')+(fx?`<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">${fx.t} ✕</button>`:'');
   if(!loaded){$('#tblB').innerHTML='<div class="empty">Carregando…</div>';return}
   const l=boFiltered();
   if(!l.length){$('#tblB').innerHTML=`<div class="empty">${Object.keys(BO).length?'Nenhum boleto neste filtro.':'Nenhum boleto lançado ainda.'}</div>`;return}
@@ -156,27 +156,27 @@ function renderN(){
     <td><span class="tag ${s.k}">${s.t}</span></td><td><div class="rowacts"><button class="sm" data-nb="${id}">+ Boleto</button><button class="sm" data-en="${id}">Editar</button></div></td></tr>`}).join('')}</tbody></table>`;
 }
 
-/* ================= linha do tempo (30 dias) ================= */
-const svg=$('#tl');
-function draw(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const narrow=W<520,span=30,L=narrow?62:92,R=14,base=H-38;
-  const x=n=>L+(W-L-R)*n/span;const ab=Object.entries(BO).filter(([,b])=>!b.pago&&b.venc);const later=ab.filter(([,b])=>days(b.venc)>span).length;
-  const slots={};ab.forEach(([id,b])=>{const n=days(b.venc);if(n>span)return;const k=n<0?-1:n;(slots[k]=slots[k]||[]).push([id,b,n])});
-  const r=narrow?7:9,step=2*r+4,maxStack=Math.max(1,Math.floor((base-48)/step));
-  let o=`<rect x="${x(0)}" y="34" width="${x(Math.min(alertDays,span))-x(0)}" height="${base-34}" fill="var(--brown)" opacity=".1"/>`;
-  o+=`<text x="${x(0)+6}" y="26" font-size="13" fill="var(--brown)" font-weight="600">${narrow?'Alerta':'Janela de alerta'} · ${alertDays} d</text>`;
-  o+=`<rect x="4" y="34" width="${L-14}" height="${base-34}" rx="8" fill="var(--mag)" opacity=".08"/><text x="${(L-10)/2+4}" y="26" font-size="13" fill="var(--mag)" text-anchor="middle" font-weight="600">Vencidos</text>`;
-  for(let y=base-step;y>40;y-=step*2)o+=`<line x1="${x(0)}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="2 5"/>`;
-  o+=`<line x1="${x(0)}" x2="${W-R}" y1="${base}" y2="${base}" stroke="var(--ink)" stroke-width="1.5"/>`;
-  const t=today(),ev=narrow?10:5;for(let n=0;n<=span;n++){const X=x(n),maj=n%ev==0;o+=`<line x1="${X}" x2="${X}" y1="${base}" y2="${base+(maj?8:4)}" stroke="var(--ink)" opacity="${maj?1:.4}"/>`;
-    if(maj){const d=new Date(t);d.setDate(d.getDate()+n);o+=`<text x="${X}" y="${base+24}" font-size="13" text-anchor="${n==span?'end':n==0?'start':'middle'}" fill="var(--ink)" ${n==0?'font-weight="800"':''}>${n==0?'Hoje':d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</text>`}}
-  Object.entries(slots).forEach(([k,arr])=>{k=+k;const cx=k<0?(L-10)/2+4:x(k);arr.sort((a,b)=>a[2]-b[2]);
-    arr.slice(0,maxStack).forEach(([id,b,n],i)=>{const c=n<0?'var(--mag)':n<=alertDays?'var(--brown)':'var(--sea2)';const cy=base-r-4-i*step;const nf=nfOf(b);
-      o+=`<g data-eb="${id}" style="cursor:pointer"><title>${esc((nf?.emitente||'Boleto')+(nf?' · NF '+nf.numero:'')+' · '+br(b.venc)+' · '+money(b.valor))}</title><circle cx="${cx}" cy="${cy}" r="${r+3}" fill="var(--bg)"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}"/><circle cx="${cx-r/3}" cy="${cy-r/3}" r="${r/3}" fill="#fff" opacity=".35"/></g>`});
-    if(arr.length>maxStack)o+=`<text x="${cx}" y="46" font-size="12" text-anchor="middle" fill="var(--ink)">+${arr.length-maxStack}</text>`});
-  if(!ab.length)o+=`<text x="${(x(0)+W-R)/2}" y="${base/2+20}" font-size="15" text-anchor="middle" fill="var(--mute)">${loaded?'Nenhum boleto em aberto':'Carregando…'}</text>`;
-  if(later)o+=`<text x="${W-R}" y="${base-8}" font-size="12" text-anchor="end" fill="var(--mute)">+${later} depois de 30 dias</text>`;
-  svg.innerHTML=o}
-new ResizeObserver(draw).observe(svg);
+/* ================= agenda de pagamentos ================= */
+const FAIXAS=[
+  {k:'venc',t:'Vencidos',c:'venc',de:-1e9,ate:-1},
+  {k:'hoje',t:'Vencem hoje',c:'venc',de:0,ate:0},
+  {k:'d7',t:'Próximos 7 dias',c:'prox',de:1,ate:7},
+  {k:'d15',t:'De 8 a 15 dias',c:'aberto',de:8,ate:15},
+  {k:'d30',t:'De 16 a 30 dias',c:'aberto',de:16,ate:30},
+  {k:'mais',t:'Mais de 30 dias',c:'aberto',de:31,ate:1e9}];
+const naFaixa=(f,b)=>!b.pago&&b.venc&&(n=>n>=f.de&&n<=f.ate)(days(b.venc));
+const ateData=n=>{const d=new Date(today());d.setDate(d.getDate()+n);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})};
+function draw(){const box=$('#agenda');if(!box)return;
+  if(!loaded){box.innerHTML='<div class="empty">Carregando…</div>';return}
+  const ab=Object.values(BO).filter(b=>!b.pago&&b.venc);
+  if(!ab.length){box.innerHTML=`<div class="empty">${Object.keys(BO).length?'Nenhum boleto em aberto. Tudo pago!':'Quando você lançar boletos, aqui aparece quanto vence em cada período.'}</div>`;return}
+  const rows=FAIXAS.map(f=>{const l=ab.filter(b=>naFaixa(f,b));return {f,q:l.length,v:l.reduce((s,b)=>s+(+b.valor||0),0)}});
+  const max=Math.max(...rows.map(r=>r.v),1);
+  box.innerHTML=rows.map(({f,q,v})=>{const quando=f.k=='venc'?'pague o quanto antes':f.k=='hoje'?'hoje, '+ateData(0):f.k=='mais'?'depois de '+ateData(30):`de ${ateData(f.de)} a ${ateData(f.ate)}`;
+    return `<button class="ag ${q?'':'vazio'}" ${q?`data-faixa="${f.k}"`:'disabled'} aria-label="${f.t}: ${q} ${pl(q,'boleto','boletos')}, ${money(v)}">
+      <i class="dot ${q?f.c:''}"></i><span class="agt"><strong>${f.t}</strong><span class="m">${q?`${q} ${pl(q,'boleto','boletos')} · ${quando}`:'nenhum boleto'}</span></span>
+      <span class="agv ${q?f.c:''}">${q?money(v):'—'}</span><span class="agb"><i class="${f.c}" style="width:${q?Math.max(3,v/max*100):0}%"></i></span></button>`}).join('');
+}
 
 /* ---------- leitura de códigos (câmera, foto, colar, leitor USB) ---------- */
 const ZX_URL='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
@@ -387,6 +387,7 @@ $('#install').onclick=async()=>{if(!installEvt)return;installEvt.prompt();await 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ================= eventos ================= */
+document.addEventListener('click',e=>{const a=e.target.closest('[data-faixa]');if(!a)return;filt='faixa:'+a.dataset.faixa;setTab('B');renderB();$('#paneB').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-pay],[data-unpay],[data-eb],[data-en],[data-nb],[data-copy],[data-f],[data-open-nf]');if(!t)return;const d=t.dataset;
   if(d.openNf)nfForm(d.openNf);else if(d.pay)setPaid(d.pay,true);else if(d.unpay)setPaid(d.unpay,false);else if(d.eb)boForm(d.eb);else if(d.en)nfForm(d.en);else if(d.nb)boForm(null,d.nb);
   else if(d.f){filt=d.f;renderB()}
