@@ -1,8 +1,10 @@
 // Busca a NF-e na SEFAZ pela chave de acesso, usando o certificado A1 guardado no Vault.
 // Antes da manifestação do destinatário a SEFAZ entrega só o resumo (que já traz o valor total).
 import { abrirPfx, admin, cors, json, membro } from '../_shared/comum.ts';
-import { envelope, lerRetorno, URL_DIST } from '../_shared/sefaz.ts';
+import { envelope, lerRetorno } from '../_shared/sefaz.ts';
 
+// Ponte em Go no Netlify: a SEFAZ pede o certificado no meio da conexão, o que o Supabase não aceita.
+const PONTE = 'PONTE_URL_AQUI';
 const ESPERA_MIN = 10; // não repete a mesma consulta sem sucesso em menos de 10 minutos
 
 Deno.serve(async (req) => {
@@ -33,22 +35,28 @@ Deno.serve(async (req) => {
   try { pem = abrirPfx(pfx, senha); } catch { return json({ erro: 'Não consegui abrir o certificado guardado. Envie-o novamente.' }, 500); }
   if (new Date(pem.validade) < new Date()) return json({ erro: 'O certificado digital está vencido. Envie um certificado válido.' }, 412);
 
-  // 3) Consulta
-  const client = (Deno as any).createHttpClient({ cert: pem.certPem, key: pem.keyPem, http2: false, http1: true });
-  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 25000);
+  // 3) Consulta, pela ponte
   let soap = '';
   try {
-    const r = await fetch(URL_DIST, {
-      method: 'POST', client, signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe/nfeDistDFeInteresse"' },
-      body: envelope(info.uf, pem.cnpj, ch),
-    } as RequestInit);
-    soap = await r.text();
-    if (!r.ok && !soap.includes('retDistDFeInt')) return json({ erro: `A SEFAZ respondeu com erro ${r.status}. Tente novamente em alguns minutos.` }, 502);
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 20000);
+    const r = await fetch(PONTE, {
+      method: 'POST', signal: ctrl.signal, headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ cert: pem.certPem, key: pem.keyPem, envelope: envelope(info.uf, pem.cnpj, ch) }),
+    }).finally(() => clearTimeout(t));
+    const p = await r.json().catch(() => ({}));
+    if (!r.ok || p.erro) {
+      console.error('consultar-nfe: ponte', r.status, p.erro ?? '');
+      return json({ erro: 'Não foi possível consultar a SEFAZ agora. Digite o valor da nota.', detalhe: String(p.erro ?? r.status).slice(0, 200) }, 502);
+    }
+    soap = String(p.body ?? '');
+    if (p.status >= 400 && !soap.includes('retDistDFeInt')) {
+      console.error('consultar-nfe: SEFAZ http', p.status, soap.slice(0, 300));
+      return json({ erro: `A SEFAZ recusou a consulta (erro ${p.status}). Digite o valor da nota.` }, 502);
+    }
   } catch (e) {
-    console.error('consultar-nfe: falha de conexão com a SEFAZ', String(e));
-    return json({ erro: (e as Error).name === 'AbortError' ? 'A SEFAZ demorou demais para responder. Digite o valor e tente a busca outra hora.' : 'A busca automática na SEFAZ ainda não está disponível. Digite o valor da nota.' }, 502);
-  } finally { clearTimeout(t); client.close(); }
+    console.error('consultar-nfe: falha', String(e));
+    return json({ erro: (e as Error).name === 'AbortError' ? 'A SEFAZ demorou demais para responder. Digite o valor e tente a busca outra hora.' : 'Não foi possível consultar a SEFAZ agora. Digite o valor da nota.' }, 502);
+  }
 
   const { cStat, xMotivo, nota } = await lerRetorno(soap);
   await sb.from('consultas_sefaz').upsert({ chave: ch, cstat: cStat, motivo: xMotivo, dados: nota, consultado_em: new Date().toISOString() });

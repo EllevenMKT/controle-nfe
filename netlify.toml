@@ -1,0 +1,10 @@
+# Netlify: hospeda só a "ponte" que conversa com a SEFAZ (função em Go).
+# O app continua no GitHub Pages; o Netlify publica apenas uma página de redirecionamento.
+[build]
+  publish = "netlify/public"
+  functions = "netlify/functions"
+  command = "cd netlify/functions/sefaz && go mod tidy"
+
+[build.environment]
+  GO_VERSION = "1.22.5"
+  GOFLAGS = "-mod=mod"
