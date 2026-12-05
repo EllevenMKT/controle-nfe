@@ -46,7 +46,8 @@ Deno.serve(async (req) => {
     soap = await r.text();
     if (!r.ok && !soap.includes('retDistDFeInt')) return json({ erro: `A SEFAZ respondeu com erro ${r.status}. Tente novamente em alguns minutos.` }, 502);
   } catch (e) {
-    return json({ erro: (e as Error).name === 'AbortError' ? 'A SEFAZ demorou demais para responder. Tente novamente.' : 'Não foi possível conectar à SEFAZ: ' + String(e).slice(0, 160) }, 502);
+    console.error('consultar-nfe: falha de conexão com a SEFAZ', String(e));
+    return json({ erro: (e as Error).name === 'AbortError' ? 'A SEFAZ demorou demais para responder. Digite o valor e tente a busca outra hora.' : 'A busca automática na SEFAZ ainda não está disponível. Digite o valor da nota.' }, 502);
   } finally { clearTimeout(t); client.close(); }
 
   const { cStat, xMotivo, nota } = await lerRetorno(soap);
