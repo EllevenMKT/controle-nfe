@@ -273,7 +273,7 @@ $('#certBtn').onclick=certForm;
 
 async function buscarSefaz(chave){
   const r=await fn('consultar-nfe',{body:{chave}});
-  if(r.erro)return {msg:r.semCertificado?'':r.erro};
+  if(r.erro)return {msg:r.semCertificado?'':r.erro+(r.detalhe?` (detalhe: ${r.detalhe})`:'')};
   const st=String(r.cstat||'');
   if(r.nota)return {nota:r.nota};
   if(st=='137'||st=='632'||st=='640')return {msg:'A SEFAZ ainda não liberou esta nota para o CNPJ da empresa. Isso pode levar alguns minutos depois da emissão, ou a nota não é destinada a ela. Digite o valor.'};

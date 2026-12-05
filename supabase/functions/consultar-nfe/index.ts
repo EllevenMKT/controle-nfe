@@ -4,7 +4,7 @@ import { abrirPfx, admin, cors, json, membro } from '../_shared/comum.ts';
 import { envelope, lerRetorno } from '../_shared/sefaz.ts';
 
 // Ponte em Go no Netlify: a SEFAZ pede o certificado no meio da conexão, o que o Supabase não aceita.
-const PONTE = 'PONTE_URL_AQUI';
+const PONTE = 'https://controle-nfe.netlify.app/.netlify/functions/sefaz';
 const ESPERA_MIN = 10; // não repete a mesma consulta sem sucesso em menos de 10 minutos
 
 Deno.serve(async (req) => {
