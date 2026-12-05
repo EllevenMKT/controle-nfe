@@ -91,3 +91,16 @@ label.btn{cursor:pointer}details summary{cursor:pointer;font-weight:600;min-heig
 .agv{grid-area:v;font-weight:800;font-size:18px;white-space:nowrap;font-variant-numeric:tabular-nums}.agv.venc{color:var(--mag)}.agv.prox{color:var(--brown)}
 .agb{grid-area:b;height:8px;border-radius:99px;background:color-mix(in srgb,var(--line) 60%,transparent);overflow:hidden}
 .agb i{display:block;height:100%;border-radius:99px;background:var(--sea2)}.agb i.venc{background:var(--mag)}.agb i.prox{background:var(--brown)}
+.lado{display:grid;gap:10px;align-content:start}
+.semana{background:var(--bg);border-radius:14px;padding:12px 14px}
+.semh{display:flex;align-items:center;justify-content:space-between;gap:8px}.semh>div{display:flex;flex-direction:column;align-items:center;line-height:1.25}.semh .m{font-size:14px;color:var(--mute)}
+.semnav{min-width:44px;min-height:44px;font-size:22px;line-height:1;padding:0;border-width:1px}
+.semtot{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;width:100%;margin:8px 0 10px;padding:8px 10px;border-radius:12px;cursor:pointer}
+.semtot:hover{background:color-mix(in srgb,var(--sea) 45%,transparent)}.semtot:focus-visible{outline:3px solid var(--sea2)}.semtot[disabled]{cursor:default}.semtot[disabled]:hover{background:none}
+.semtot b{font-size:clamp(24px,3vw,30px);line-height:1.1;white-space:nowrap}.semtot .m{font-size:14px;color:var(--mute)}.semtot .agb{margin-top:6px}.agb i.pago{background:var(--sea2)}
+.sdias{display:grid;gap:2px}
+.sd{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;cursor:pointer;min-height:38px;align-items:center}
+.sd:hover{background:color-mix(in srgb,var(--sea) 45%,transparent)}.sd:focus-visible{outline:3px solid var(--sea2)}
+.sd.vazio{cursor:default;opacity:.5}.sd.vazio:hover{background:none}.sd.hoje{background:color-mix(in srgb,var(--brown) 12%,transparent);font-weight:700}
+.sdn .m{font-size:13px;color:var(--mute);font-weight:400}.sdv{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.sdv.venc{color:var(--mag)}
+@media(max-width:900px){.lado{grid-template-columns:minmax(0,1fr)}}

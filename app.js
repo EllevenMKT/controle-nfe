@@ -107,7 +107,7 @@ const nfSt=id=>{const n=NF[id],bs=bosOf(id).map(x=>x[1]),soma=bs.reduce((a,b)=>a
 const dueList=()=>Object.entries(BO).filter(([,b])=>!b.pago&&b.venc&&days(b.venc)<=alertDays).sort((a,b)=>a[1].venc.localeCompare(b[1].venc));
 
 /* ================= telas ================= */
-function render(){renderTop();renderAlerts();renderB();renderN();draw()}
+function render(){renderTop();renderSemana();renderAlerts();renderB();renderN();draw()}
 
 function renderTop(){
   const ab=Object.values(BO).filter(b=>!b.pago&&b.venc),v=ab.filter(b=>days(b.venc)<0),p=ab.filter(b=>{const n=days(b.venc);return n>=0&&n<=alertDays});
@@ -129,12 +129,12 @@ function renderAlerts(){
 
 const FILTS=[['abertos','Em aberto'],['venc','Vencidos'],['prox','Próximos'],['pago','Pagos'],['todos','Todos']];
 function boFiltered(){const q=$('#qB').value.trim().toLowerCase(),fx=FAIXAS.find(f=>'faixa:'+f.k==filt);
-  return Object.entries(BO).filter(([,b])=>{if(fx)return naFaixa(fx,b);const k=st(b).k;return filt=='todos'||(filt=='abertos'?k!='pago':k==filt)})
+  return Object.entries(BO).filter(([,b])=>{if(fx)return naFaixa(fx,b);if(filt.startsWith('dia:'))return b.venc==filt.slice(4);if(filt.startsWith('semana:')){const a=filt.slice(7),f=toD(a);f.setDate(f.getDate()+6);return b.venc>=a&&b.venc<=iso(f)}const k=st(b).k;return filt=='todos'||(filt=='abertos'?k!='pago':k==filt)})
     .filter(([,b])=>{if(!q)return true;const n=nfOf(b)||{};return[n.numero,n.emitente,n.cnpj,b.banco,b.linha,b.parcela,b.obs].join(' ').toLowerCase().includes(q)})
     .sort((a,b)=>filt=='pago'?(b[1].pagoEm||'').localeCompare(a[1].pagoEm||''):(a[1].venc||'').localeCompare(b[1].venc||''))}
 function renderB(){
   const fx=FAIXAS.find(f=>'faixa:'+f.k==filt);
-  $('#chips').innerHTML=FILTS.map(([k,l])=>`<button class="chip" aria-pressed="${filt==k}" data-f="${k}">${l}</button>`).join('')+(fx?`<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">${fx.t} ✕</button>`:'');
+  $('#chips').innerHTML=FILTS.map(([k,l])=>`<button class="chip" aria-pressed="${filt==k}" data-f="${k}">${l}</button>`).join('')+(fx?`<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">${fx.t} ✕</button>`:'')+(filt.startsWith('dia:')?`<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">Dia ${br(filt.slice(4))} ✕</button>`:'')+(filt.startsWith('semana:')?(f=>{const z=toD(f);z.setDate(z.getDate()+6);return `<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">Semana ${dm(toD(f))} a ${dm(z)} ✕</button>`})(filt.slice(7)):'');
   if(!loaded){$('#tblB').innerHTML='<div class="empty">Carregando…</div>';return}
   const l=boFiltered();
   if(!l.length){$('#tblB').innerHTML=`<div class="empty">${Object.keys(BO).length?'Nenhum boleto neste filtro.':'Nenhum boleto lançado ainda.'}</div>`;return}
@@ -154,6 +154,31 @@ function renderN(){
     return `<tr><td><strong>${nfLabel(n)}</strong>${n.chave?`<span class="code" style="display:block">${esc(n.chave)}</span>`:''}</td><td>${esc(n.emitente)}${n.cnpj?`<br><span class="m">${esc(n.cnpj)}</span>`:''}</td><td>${br(n.emissao)}</td><td class="num">${money(n.valor)}</td>
     <td>${s.pagos}/${s.qt} pagos<br><span class="m">${money(s.soma)}</span>${s.qt&&Math.abs(s.dif)>=.01?`<span class="warn">${s.dif>0?'Faltam':'Excedem'} ${money(Math.abs(s.dif))} em boletos</span>`:''}</td>
     <td><span class="tag ${s.k}">${s.t}</span></td><td><div class="rowacts"><button class="sm" data-nb="${id}">+ Boleto</button><button class="sm" data-en="${id}">Editar</button></div></td></tr>`}).join('')}</tbody></table>`;
+}
+
+
+/* ================= semana (segunda a domingo) ================= */
+let semOff=0;
+const segunda=off=>{const t=today(),d=new Date(t);d.setDate(t.getDate()-((t.getDay()+6)%7)+off*7);return d};
+const dm=d=>d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+const DIAS=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+function renderSemana(){const box=$('#semana');if(!box)return;
+  if(!loaded){box.innerHTML='<div class="k"><span>Semana</span><b>…</b></div>';return}
+  const ini=segunda(semOff),fim=new Date(ini);fim.setDate(ini.getDate()+6);const a=iso(ini),z=iso(fim);
+  const l=Object.values(BO).filter(b=>b.venc&&b.venc>=a&&b.venc<=z);
+  const tot=l.reduce((s,b)=>s+(+b.valor||0),0),pago=l.filter(b=>b.pago).reduce((s,b)=>s+(+b.valor||0),0),falta=tot-pago;
+  const nome=semOff==0?'Esta semana':semOff==1?'Próxima semana':semOff==-1?'Semana passada':'Semana';
+  const hoje=iso(today());
+  const dias=DIAS.map((n,i)=>{const d=new Date(ini);d.setDate(ini.getDate()+i);const di=iso(d),bs=l.filter(b=>b.venc==di),v=bs.filter(b=>!b.pago).reduce((s,b)=>s+(+b.valor||0),0),vp=bs.filter(b=>b.pago).reduce((s,b)=>s+(+b.valor||0),0);
+    const atras=bs.some(b=>!b.pago&&di<hoje);
+    return `<button class="sd ${di==hoje?'hoje':''} ${bs.length?'':'vazio'}" ${bs.length?`data-dia="${di}"`:'disabled'} aria-label="${n} ${dm(d)}: ${bs.length?money(v+vp):'nenhum boleto'}"><span class="sdn">${n} <span class="m">${dm(d)}</span></span><span class="sdv ${atras?'venc':''}">${bs.length?(v>0?money(v):'pago'):'—'}</span></button>`}).join('');
+  const pct=tot?Math.round(pago/tot*100):0;
+  box.innerHTML=`<div class="semh"><button class="sm semnav" id="semPrev" aria-label="Semana anterior">‹</button><div><strong>${nome}</strong><span class="m">${dm(ini)} a ${dm(fim)}</span></div><button class="sm semnav" id="semNext" aria-label="Próxima semana">›</button></div>
+    <button class="semtot" ${l.length?`data-semana="${a}"`:'disabled'}><span class="m">${falta>0?'Falta pagar':l.length?'Tudo pago':'Nenhum boleto nesta semana'}</span><b>${money(falta)}</b>
+    ${l.length?`<span class="m">${l.length} ${pl(l.length,'boleto','boletos')} · total ${money(tot)} · pago ${money(pago)}</span><span class="agb"><i class="pago" style="width:${pct}%"></i></span>`:''}</button>
+    <div class="sdias">${dias}</div>${semOff!=0?`<button class="link" id="semHoje" style="margin-top:6px">Voltar para esta semana</button>`:''}`;
+  $('#semPrev').onclick=()=>{semOff--;renderSemana()};$('#semNext').onclick=()=>{semOff++;renderSemana()};
+  const h=$('#semHoje');if(h)h.onclick=()=>{semOff=0;renderSemana()};
 }
 
 /* ================= agenda de pagamentos ================= */
@@ -387,7 +412,7 @@ $('#install').onclick=async()=>{if(!installEvt)return;installEvt.prompt();await 
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ================= eventos ================= */
-document.addEventListener('click',e=>{const a=e.target.closest('[data-faixa]');if(!a)return;filt='faixa:'+a.dataset.faixa;setTab('B');renderB();$('#paneB').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-faixa],[data-dia],[data-semana]');if(!a)return;filt=a.dataset.faixa?'faixa:'+a.dataset.faixa:a.dataset.dia?'dia:'+a.dataset.dia:'semana:'+a.dataset.semana;setTab('B');renderB();$('#paneB').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-pay],[data-unpay],[data-eb],[data-en],[data-nb],[data-copy],[data-f],[data-open-nf]');if(!t)return;const d=t.dataset;
   if(d.openNf)nfForm(d.openNf);else if(d.pay)setPaid(d.pay,true);else if(d.unpay)setPaid(d.unpay,false);else if(d.eb)boForm(d.eb);else if(d.en)nfForm(d.en);else if(d.nb)boForm(null,d.nb);
   else if(d.f){filt=d.f;renderB()}
