@@ -36,7 +36,14 @@ const boToRow=(id,b)=>({id,nfe_id:b.nfeId||null,parcela:b.parcela||null,valor:b.
 /* ================= Supabase ================= */
 const cfg=window.APP_CONFIG||{};
 const configured=cfg.SUPABASE_URL&&!/SEU-PROJETO/.test(cfg.SUPABASE_URL)&&window.supabase;
-const sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY):null;
+// "Manter conectado": com a opção ligada a sessão fica no aparelho (localStorage);
+// desligada, só até fechar o navegador/app (sessionStorage).
+const lembrar=()=>ls.get('nfe.lembrar',true);
+const guarda={
+  getItem:k=>{try{return sessionStorage.getItem(k)??localStorage.getItem(k)}catch(e){return null}},
+  setItem:(k,v)=>{try{if(lembrar()){localStorage.setItem(k,v);sessionStorage.removeItem(k)}else{sessionStorage.setItem(k,v);localStorage.removeItem(k)}}catch(e){}},
+  removeItem:k=>{try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch(e){}}};
+const sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{storage:guarda,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 const here=location.origin+location.pathname;
 
 const cacheKey=()=>'nfe.cache.'+(user?.id||'x');
@@ -85,7 +92,9 @@ async function delBo(id){const r=await sb.from('boletos').delete().eq('id',id);i
 let signup=false;
 const lgMode=()=>{$('#lgTitle').textContent=signup?'Criar conta':'Entrar';$('#lgBtn').textContent=signup?'Criar conta':'Entrar';$('#lgToggle').textContent=signup?'Já tenho conta':'Criar conta';$('#lgPass').autocomplete=signup?'new-password':'current-password';$('#lgMsg').textContent=''};
 $('#lgToggle').onclick=()=>{signup=!signup;lgMode()};
+$('#lgLembrar').checked=lembrar();if(lembrar()&&ls.get('nfe.email',''))$('#lgEmail').value=ls.get('nfe.email','');
 $('#lgForm').onsubmit=async e=>{e.preventDefault();const email=$('#lgEmail').value.trim(),password=$('#lgPass').value;$('#lgMsg').textContent='Aguarde…';
+  const lem=$('#lgLembrar').checked;ls.set('nfe.lembrar',lem);ls.set('nfe.email',lem?email:'');
   if(signup){const r=await sb.auth.signUp({email,password,options:{emailRedirectTo:here}});
     $('#lgMsg').textContent=r.error?'Erro: '+r.error.message:r.data.session?'':'Conta criada! Abra o link enviado para '+email+' para confirmar.'}
   else{const r=await sb.auth.signInWithPassword({email,password});$('#lgMsg').textContent=r.error?(/Invalid login/i.test(r.error.message)?'E-mail ou senha incorretos.':/not confirmed/i.test(r.error.message)?'Confirme seu e-mail pelo link que enviamos.':'Erro: '+r.error.message):''}};

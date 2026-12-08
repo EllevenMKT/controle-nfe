@@ -23,8 +23,9 @@
     <h2 id="lgTitle">Entrar</h2>
     <p class="sub" id="lgSub">Controle de NF-e e boletos</p>
     <form id="lgForm">
-      <label>E-mail<input id="lgEmail" type="email" autocomplete="email" required></label>
-      <label id="lgPassWrap">Senha<input id="lgPass" type="password" autocomplete="current-password" minlength="6" required></label>
+      <label>E-mail<input id="lgEmail" name="email" type="email" autocomplete="username email" required></label>
+      <label id="lgPassWrap">Senha<input id="lgPass" name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+      <label class="ck" style="font-weight:400"><input type="checkbox" id="lgLembrar" checked> Manter conectado neste aparelho</label>
       <button class="pri" id="lgBtn">Entrar</button>
     </form>
     <div class="acts" style="margin-top:8px;justify-content:space-between">
