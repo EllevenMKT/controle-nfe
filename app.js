@@ -157,7 +157,7 @@ function boCard(id,b,compacto){const n=nfOf(b),s=st(b);
       <span class="m">${n?nfLabel(n):'Sem nota'}${b.parcela?' · parcela '+esc(b.parcela):''}${!compacto&&ordB=='rec'&&b.criado?' · '+lancado(b):''}</span>
       <span class="qd">${quando(b)}</span></div>
     <div class="cv">${money(b.valor)}</div>
-    <div class="ca">${b.pago?`<button class="sm" data-unpay="${id}">${ic('desfazer')} Desfazer</button>`:`<button class="sm pagar" data-pay="${id}">${ic('pronto')} Paguei</button>`}
+    <div class="ca">${b.pago?`<button class="sm" data-unpay="${id}">${ic('desfazer')} Desfazer</button>`:`<button class="sm pagar" data-pay="${id}">${ic('pronto')} Marcar como pago</button>`}
       ${b.linha&&!b.pago?`<button class="sm" data-copy="${id}" title="Copiar código do boleto">${ic('copiar')} Copiar código</button>`:''}
       <button class="sm" data-eb="${id}" aria-label="Abrir boleto">${ic('editar')}${compacto?'':' Editar'}</button></div></article>`}
 const boLine=(id,b)=>boCard(id,b,true);
