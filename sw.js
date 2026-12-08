@@ -1,5 +1,5 @@
 // Service worker: deixa o app instalável e abrindo mesmo sem internet.
-const CACHE = 'nfe-v9';
+const CACHE = 'nfe-v10';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'codigos.js', 'config.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'];

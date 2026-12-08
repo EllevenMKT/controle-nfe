@@ -7,7 +7,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4edf0);--sea:light-dark(#bfe3ee,#11313f);
 --sea2:light-dark(#21768c,#6cc3db);--brown:light-dark(#a8551b,#e8a066);--mag:light-dark(#d6127e,#ff6bb5);
---line:light-dark(#dcd9c6,#24414f);--card:light-dark(#fff,#10252e);--mute:light-dark(#53656d,#9db1b8)}
+--line:light-dark(#dcd9c6,#24414f);--card:light-dark(#fff,#10252e);--mute:light-dark(#53656d,#9db1b8);--ok:light-dark(#1f8a4c,#4fd08a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
@@ -131,3 +131,10 @@ label.btn{cursor:pointer}details summary{cursor:pointer;font-weight:600;min-heig
 .hic{display:flex;align-items:center;gap:10px}.hi{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--brown) 15%,transparent);color:var(--brown)}
 .tabs button{display:inline-flex;align-items:center;gap:8px}.cnt{font-size:13px;background:color-mix(in srgb,var(--line) 70%,transparent);border-radius:99px;padding:1px 8px;font-weight:700}
 @media(max-width:600px){.card{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"i b" "i v" "a a"}.cv{text-align:left;align-items:flex-start;flex-direction:row;align-items:center}.ca{justify-content:flex-start}.ca .pagar{flex:1;justify-content:center}}
+/* pagos em verde (concluído) */
+.card.st-pago{border-left-color:var(--ok);opacity:1;background:color-mix(in srgb,var(--ok) 5%,var(--card))}
+.st-pago .ci{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.st-pago .qd{color:var(--ok);font-weight:700}
+.tag.pago{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.dot.pago,.ag .dot.pago{background:var(--ok)}
+.nf.st-pago .prog i,.agb i.pago{background:var(--ok)}
