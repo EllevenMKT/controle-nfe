@@ -130,11 +130,41 @@ function renderTop(){
     .map(([c,l,val,s])=>`<div class="k ${c}"><span>${l}</span><b>${money(val)}</b><span>${s}</span></div>`).join('');
 }
 
-function boLine(id,b){const n=nfOf(b),s=st(b);return `<div class="ai"><i class="dot ${s.k}"></i><div><strong>${esc(n?.emitente||b.banco||'Boleto')}</strong> <span class="m">· ${nfLabel(n)}${b.parcela?' · parc. '+esc(b.parcela):''} · ${br(b.venc)}</span><br><span class="tag ${s.k}">${s.t}</span></div><div class="num"><strong>${money(b.valor)}</strong></div><div class="rowacts"><button class="sm" data-pay="${id}">Marcar pago</button><button class="sm" data-eb="${id}">Abrir</button></div></div>`}
+/* ================= ícones (desenhados aqui, traço simples) ================= */
+const IC={
+  alerta:'<path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="16.9" r=".6" fill="currentColor"/>',
+  relogio:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  calendario:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  check:'<circle cx="12" cy="12" r="8.5"/><path d="m8 12.3 2.7 2.7L16.2 9.5"/>',
+  boleto:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6.5 9v6M9 9v6M11 9v6M14 9v6M16 9v6M18 9v6"/>',
+  nota:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
+  copiar:'<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+  editar:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  mais:'<path d="M12 5v14M5 12h14"/>',
+  sino:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  desfazer:'<path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5H15a4.5 4.5 0 0 1 0 9h-2"/>',
+  pronto:'<path d="m5 12.5 4.5 4.5L19 7.5"/>'};
+const ic=(n,c='')=>`<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+const SEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function quando(b){if(b.pago)return b.pagoEm?`Pago em ${br(b.pagoEm)}`:'Pago';const n=days(b.venc),d=toD(b.venc),dd=dm(d);
+  if(n<-1)return `Venceu há ${-n} dias · ${dd}`;if(n==-1)return `Venceu ontem · ${dd}`;if(n==0)return 'Vence hoje';if(n==1)return 'Vence amanhã';
+  if(n<7)return `Vence ${SEM[d.getDay()]}${d.getDay()>0&&d.getDay()<6?'-feira':''} · ${dd}`;return `Vence em ${br(b.venc)}`}
+const icoSt={venc:'alerta',prox:'relogio',aberto:'calendario',pago:'check'};
+function boCard(id,b,compacto){const n=nfOf(b),s=st(b);
+  return `<article class="card st-${s.k}">
+    <div class="ci">${ic(icoSt[s.k])}</div>
+    <div class="cb"><strong class="ct">${esc(n?.fantasia||n?.emitente||b.banco||'Boleto')}</strong>
+      <span class="m">${n?nfLabel(n):'Sem nota'}${b.parcela?' · parcela '+esc(b.parcela):''}${!compacto&&ordB=='rec'&&b.criado?' · '+lancado(b):''}</span>
+      <span class="qd">${quando(b)}</span></div>
+    <div class="cv">${money(b.valor)}</div>
+    <div class="ca">${b.pago?`<button class="sm" data-unpay="${id}">${ic('desfazer')} Desfazer</button>`:`<button class="sm pagar" data-pay="${id}">${ic('pronto')} Paguei</button>`}
+      ${b.linha&&!b.pago?`<button class="sm" data-copy="${id}" title="Copiar código do boleto">${ic('copiar')} Copiar código</button>`:''}
+      <button class="sm" data-eb="${id}" aria-label="Abrir boleto">${ic('editar')}${compacto?'':' Editar'}</button></div></article>`}
+const boLine=(id,b)=>boCard(id,b,true);
 function renderAlerts(){
   if(!loaded){$('#alerts').innerHTML='<div class="empty">Carregando…</div>';return}
   const l=dueList();
-  $('#alerts').innerHTML=l.length?l.map(([id,b])=>boLine(id,b)).join(''):`<div class="empty">${Object.keys(BO).length?`Nada vencido nem vencendo nos próximos ${alertDays} dias.`:'Lance uma nota fiscal e seus boletos para começar a acompanhar os vencimentos.'}</div>`;
+  $('#alerts').innerHTML=l.length?`<div class="cards">${l.map(([id,b])=>boLine(id,b)).join('')}</div>`:`<div class="empty vazio-ok">${ic(Object.keys(BO).length?'check':'boleto','grande')}<span>${Object.keys(BO).length?`Tudo em dia! Nada vencido nem vencendo nos próximos ${alertDays} dias.`:'Lance uma nota fiscal e seus boletos para começar a acompanhar os vencimentos.'}</span></div>`;
   $('#notifBtn').hidden=!('Notification' in window)||Notification.permission!='default';
 }
 
@@ -146,27 +176,32 @@ function boFiltered(){const q=$('#qB').value.trim().toLowerCase(),fx=FAIXAS.find
 function renderB(){
   const fx=FAIXAS.find(f=>'faixa:'+f.k==filt);
   $('#chips').innerHTML=FILTS.map(([k,l])=>`<button class="chip" aria-pressed="${filt==k}" data-f="${k}">${l}</button>`).join('')+(fx?`<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">${fx.t} ✕</button>`:'')+(filt.startsWith('dia:')?`<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">Dia ${br(filt.slice(4))} ✕</button>`:'')+(filt.startsWith('semana:')?(f=>{const z=toD(f);z.setDate(z.getDate()+6);return `<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">Semana ${dm(toD(f))} a ${dm(z)} ✕</button>`})(filt.slice(7)):'');
+  $('#tabB').innerHTML=`${ic('boleto')} Boletos <span class="cnt">${Object.keys(BO).length}</span>`;
   if(!loaded){$('#tblB').innerHTML='<div class="empty">Carregando…</div>';return}
   const l=boFiltered();
-  if(!l.length){$('#tblB').innerHTML=`<div class="empty">${Object.keys(BO).length?'Nenhum boleto neste filtro.':'Nenhum boleto lançado ainda.'}</div>`;return}
+  if(!l.length){$('#tblB').innerHTML=`<div class="empty vazio-ok">${ic('boleto','grande')}<span>${Object.keys(BO).length?'Nenhum boleto neste filtro.':'Nenhum boleto lançado ainda. Toque em "+ Boleto" para começar.'}</span></div>`;return}
   const tot=l.reduce((s,[,b])=>s+(+b.valor||0),0);
-  $('#tblB').innerHTML=`<table class="stack"><thead><tr><th>Vencimento</th><th>Nota / emitente</th><th>Parcela</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(([id,b])=>{const n=nfOf(b),s=st(b);
-    return `<tr><td style="white-space:nowrap">${br(b.venc)}${ordB=='rec'&&b.criado?`<br><span class="m" style="font-size:13px">${lancado(b)}</span>`:''}</td><td><strong>${nfLabel(n)}</strong><br><span class="m">${esc(n?.emitente||b.banco||'')}</span>${b.linha?`<span class="code" style="display:block">${esc(b.linha)}</span>`:''}</td><td>${esc(b.parcela||'')}</td><td class="num">${money(b.valor)}</td><td><span class="tag ${s.k}">${s.t}</span></td>
-    <td><div class="rowacts">${b.pago?`<button class="sm" data-unpay="${id}">Desfazer</button>`:`<button class="sm" data-pay="${id}">Pago</button>`}${b.linha?`<button class="sm" data-copy="${id}">Copiar linha</button>`:''}<button class="sm" data-eb="${id}">Editar</button></div></td></tr>`}).join('')}</tbody>
-    <tfoot><tr><td colspan="3">${l.length} ${pl(l.length,'boleto','boletos')}</td><td class="num">${money(tot)}</td><td colspan="2"></td></tr></tfoot></table>`;
+  $('#tblB').innerHTML=`<p class="soma">${l.length} ${pl(l.length,'boleto','boletos')} · total <strong>${money(tot)}</strong></p><div class="cards">${l.map(([id,b])=>boCard(id,b)).join('')}</div>`;
 }
 
 function renderN(){
+  $('#tabN').innerHTML=`${ic('nota')} Notas fiscais <span class="cnt">${Object.keys(NF).length}</span>`;
   if(!loaded){$('#tblN').innerHTML='<div class="empty">Carregando…</div>';return}
   const q=$('#qN').value.trim().toLowerCase();
   const l=Object.entries(NF).filter(([,n])=>!q||[n.numero,n.serie,n.emitente,n.cnpj,n.chave,n.obs].join(' ').toLowerCase().includes(q)).sort((a,b)=>ordN=='rec'?(b[1].criado||'').localeCompare(a[1].criado||''):(b[1].emissao||'').localeCompare(a[1].emissao||''));
-  if(!l.length){$('#tblN').innerHTML=`<div class="empty">${Object.keys(NF).length?'Nenhuma nota encontrada.':'Nenhuma nota fiscal lançada ainda.'}</div>`;return}
-  $('#tblN').innerHTML=`<table class="stack"><thead><tr><th>Nota</th><th>Emitente</th><th>Emissão</th><th class="num">Valor</th><th>Boletos</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(([id,n])=>{const s=nfSt(id);
-    return `<tr><td><strong>${nfLabel(n)}</strong>${ordN=='rec'&&n.criado?`<br><span class="m" style="font-size:13px">${lancado(n)}</span>`:''}${n.chave?`<span class="code" style="display:block">${esc(n.chave)}</span>`:''}</td><td>${esc(n.emitente)}${n.cnpj?`<br><span class="m">${esc(n.cnpj)}</span>`:''}</td><td>${br(n.emissao)}</td><td class="num">${money(n.valor)}</td>
-    <td>${s.pagos}/${s.qt} pagos<br><span class="m">${money(s.soma)}</span>${s.qt&&Math.abs(s.dif)>=.01?`<span class="warn">${s.dif>0?'Faltam':'Excedem'} ${money(Math.abs(s.dif))} em boletos</span>`:''}</td>
-    <td><span class="tag ${s.k}">${s.t}</span></td><td><div class="rowacts"><button class="sm" data-nb="${id}">+ Boleto</button><button class="sm" data-en="${id}">Editar</button></div></td></tr>`}).join('')}</tbody></table>`;
+  if(!l.length){$('#tblN').innerHTML=`<div class="empty vazio-ok">${ic('nota','grande')}<span>${Object.keys(NF).length?'Nenhuma nota encontrada.':'Nenhuma nota lançada ainda. Toque em "+ Nota fiscal" para começar.'}</span></div>`;return}
+  $('#tblN').innerHTML=`<div class="cards">${l.map(([id,n])=>{const s=nfSt(id),pct=s.qt?Math.round(s.pagos/s.qt*100):0,abertoV=bosOf(id).filter(([,b])=>!b.pago).reduce((t,[,b])=>t+(+b.valor||0),0);
+    const situ=!s.qt?'Nenhum boleto lançado':s.pagos==s.qt?'Todos os boletos pagos':`${s.pagos} de ${s.qt} ${pl(s.qt,'boleto pago','boletos pagos')} · falta pagar ${money(abertoV)}`;
+    return `<article class="card nf st-${s.k}">
+      <div class="ci">${ic(s.k=='pago'?'check':'nota')}</div>
+      <div class="cb"><strong class="ct">${esc(n.fantasia||n.emitente)}</strong>
+        <span class="m">${nfLabel(n)}${n.emissao?' · emitida em '+br(n.emissao):''}${ordN=='rec'&&n.criado?' · '+lancado(n):''}</span>
+        ${s.qt?`<span class="prog" aria-hidden="true"><i style="width:${pct}%"></i></span>`:''}
+        <span class="qd">${situ}</span>
+        ${s.qt&&Math.abs(s.dif)>=.01?`<span class="warn">${ic('alerta')} ${s.dif>0?'Faltam':'Sobram'} ${money(Math.abs(s.dif))} em boletos para bater com o valor da nota</span>`:''}</div>
+      <div class="cv">${money(n.valor)}<span class="tag ${s.k}">${s.t}</span></div>
+      <div class="ca"><button class="sm" data-nb="${id}">${ic('mais')} Boleto</button><button class="sm" data-en="${id}">${ic('editar')} Editar</button></div></article>`}).join('')}</div>`;
 }
-
 
 /* ================= semana (segunda a domingo) ================= */
 let semOff=0;
