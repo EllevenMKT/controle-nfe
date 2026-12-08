@@ -57,7 +57,7 @@
 <section class="band top"><div class="in">
   <div class="head">
     <div><h1 id="finding">Controle de NF-e e boletos</h1><p class="sub" id="status">Carregando dados…</p></div>
-    <div class="acts"><button class="pri" id="addNf">+ Nota fiscal</button><button id="addBo">+ Boleto</button><button id="install" hidden>Instalar app</button><button id="certBtn" title="Certificado digital">Certificado</button><button id="logout" title="Sair">Sair</button></div>
+    <div class="acts"><button class="pri" id="addNf">+ Nota fiscal</button><button id="addBo">+ Boleto</button><button id="irLista">Últimos lançados ↓</button><button id="install" hidden>Instalar app</button><button id="certBtn" title="Certificado digital">Certificado</button><button id="logout" title="Sair">Sair</button></div>
   </div>
   <div id="noteBox"></div>
   <div class="hero">
@@ -75,15 +75,15 @@
   <div class="al" id="alerts"></div>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="in">
+<section class="band" style="padding-top:0" id="lista"><div class="in">
   <div class="tabs" role="tablist"><button role="tab" id="tabB" aria-selected="true">Boletos</button><button role="tab" id="tabN" aria-selected="false">Notas fiscais</button></div>
   <div id="paneB">
     <div class="bar" id="chips"></div>
-    <div class="bar"><input id="qB" type="search" placeholder="Buscar emitente, nº da nota, banco…"><button class="sm" id="csv">Exportar CSV</button></div>
+    <div class="bar"><input id="qB" type="search" placeholder="Buscar emitente, nº da nota, banco…"><select id="ordB" class="ord" aria-label="Ordenar boletos"><option value="venc">Ordenar por vencimento</option><option value="rec">Últimos lançados primeiro</option></select><button class="sm" id="csv">Exportar CSV</button></div>
     <div id="tblB"></div>
   </div>
   <div id="paneN" hidden>
-    <div class="bar"><input id="qN" type="search" placeholder="Buscar nº, emitente, CNPJ, chave…"></div>
+    <div class="bar"><input id="qN" type="search" placeholder="Buscar nº, emitente, CNPJ, chave…"><select id="ordN" class="ord" aria-label="Ordenar notas"><option value="emissao">Ordenar por data de emissão</option><option value="rec">Últimos lançados primeiro</option></select></div>
     <div id="tblN"></div>
   </div>
   <p class="who" id="who" style="margin-top:28px"></p>

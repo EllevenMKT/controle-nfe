@@ -104,3 +104,8 @@ label.btn{cursor:pointer}details summary{cursor:pointer;font-weight:600;min-heig
 .sd.vazio{cursor:default;opacity:.5}.sd.vazio:hover{background:none}.sd.hoje{background:color-mix(in srgb,var(--brown) 12%,transparent);font-weight:700}
 .sdn .m{font-size:13px;color:var(--mute);font-weight:400}.sdv{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.sdv.venc{color:var(--mag)}
 @media(max-width:900px){.lado{grid-template-columns:minmax(0,1fr)}}
+.ord{width:auto;max-width:100%;flex:0 1 auto;font-size:15px}
+.resbox{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:color-mix(in srgb,var(--sea) 35%,transparent);border-radius:12px;padding:10px 12px}
+.resbox .m{font-size:14px;color:var(--mute)}
+.det[hidden]{display:none!important}
+.maisdet summary{font-weight:600;font-size:15px;color:var(--sea2)}

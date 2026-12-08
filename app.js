@@ -22,12 +22,14 @@ const note=t=>{$('#noteBox').innerHTML=t?`<div class="note">${esc(t)}</div>`:''}
 const show=v=>{for(const id of ['vLogin','vDenied','vReset','vApp'])$('#'+id).hidden=id!=v};
 
 /* ================= estado ================= */
+let ordB=ls.get('nfe.ordB','venc'),ordN=ls.get('nfe.ordN','emissao');
+const lancado=x=>x.criado?'lançado '+new Date(x.criado).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
 let NF={},BO={},loaded=false,alertDays=ls.get('nfe.alert',7),filt='abertos',user=null,chan=null;
 $('#alertDays').value=alertDays;
 
 /* banco ⇄ app */
-const nfFromRow=r=>({numero:r.numero,serie:r.serie||'',emitente:r.emitente,cnpj:r.cnpj||'',emissao:r.emissao||'',valor:+r.valor,chave:r.chave||'',obs:r.obs||''});
-const boFromRow=r=>({nfeId:r.nfe_id||'',parcela:r.parcela||'',valor:+r.valor,venc:r.venc,banco:r.banco||'',linha:r.linha||'',pago:!!r.pago,pagoEm:r.pago_em||'',obs:r.obs||''});
+const nfFromRow=r=>({criado:r.criado_em||'',numero:r.numero,serie:r.serie||'',emitente:r.emitente,cnpj:r.cnpj||'',emissao:r.emissao||'',valor:+r.valor,chave:r.chave||'',obs:r.obs||''});
+const boFromRow=r=>({criado:r.criado_em||'',nfeId:r.nfe_id||'',parcela:r.parcela||'',valor:+r.valor,venc:r.venc,banco:r.banco||'',linha:r.linha||'',pago:!!r.pago,pagoEm:r.pago_em||'',obs:r.obs||''});
 const nfToRow=(id,n)=>({id,numero:n.numero,serie:n.serie||null,emitente:n.emitente,cnpj:n.cnpj||null,emissao:n.emissao||null,valor:n.valor,chave:n.chave||null,obs:n.obs||null});
 const boToRow=(id,b)=>({id,nfe_id:b.nfeId||null,parcela:b.parcela||null,valor:b.valor,venc:b.venc,banco:b.banco||null,linha:b.linha||null,pago:!!b.pago,pago_em:b.pago?(b.pagoEm||iso(today())):null,obs:b.obs||null});
 
@@ -73,9 +75,9 @@ async function enter(session){
 }
 
 const fail=e=>{const m=String(e?.message||'');toast(/fetch|network/i.test(m)?'Sem internet — a alteração não foi salva.':/row-level|permission/i.test(m)?'Sua conta não tem permissão para alterar os dados.':'Não foi possível salvar: '+m);throw e};
-async function putNf(id,n){const r=await sb.from('nfes').upsert(nfToRow(id,n));if(r.error)fail(r.error);NF[id]=n;saveCache();render()}
-async function putBo(id,b){const r=await sb.from('boletos').upsert(boToRow(id,b));if(r.error)fail(r.error);BO[id]=b;saveCache();render()}
-async function putBos(list){if(!list.length)return;const r=await sb.from('boletos').insert(list.map(([id,b])=>boToRow(id,b)));if(r.error)fail(r.error);list.forEach(([id,b])=>BO[id]=b);saveCache();render()}
+async function putNf(id,n){const r=await sb.from('nfes').upsert(nfToRow(id,n));if(r.error)fail(r.error);NF[id]={...n,criado:NF[id]?.criado||new Date().toISOString()};saveCache();render()}
+async function putBo(id,b){const r=await sb.from('boletos').upsert(boToRow(id,b));if(r.error)fail(r.error);BO[id]={...b,criado:BO[id]?.criado||new Date().toISOString()};saveCache();render()}
+async function putBos(list){if(!list.length)return;const r=await sb.from('boletos').insert(list.map(([id,b])=>boToRow(id,b)));if(r.error)fail(r.error);const agora=new Date().toISOString();list.forEach(([id,b])=>BO[id]={...b,criado:agora});saveCache();render()}
 async function delNf(id){const r=await sb.from('nfes').delete().eq('id',id);if(r.error)fail(r.error);delete NF[id];for(const k in BO)if(BO[k].nfeId==id)delete BO[k];saveCache();render()}
 async function delBo(id){const r=await sb.from('boletos').delete().eq('id',id);if(r.error)fail(r.error);delete BO[id];saveCache();render()}
 
@@ -131,7 +133,7 @@ const FILTS=[['abertos','Em aberto'],['venc','Vencidos'],['prox','Próximos'],['
 function boFiltered(){const q=$('#qB').value.trim().toLowerCase(),fx=FAIXAS.find(f=>'faixa:'+f.k==filt);
   return Object.entries(BO).filter(([,b])=>{if(fx)return naFaixa(fx,b);if(filt.startsWith('dia:'))return b.venc==filt.slice(4);if(filt.startsWith('semana:')){const a=filt.slice(7),f=toD(a);f.setDate(f.getDate()+6);return b.venc>=a&&b.venc<=iso(f)}const k=st(b).k;return filt=='todos'||(filt=='abertos'?k!='pago':k==filt)})
     .filter(([,b])=>{if(!q)return true;const n=nfOf(b)||{};return[n.numero,n.emitente,n.cnpj,b.banco,b.linha,b.parcela,b.obs].join(' ').toLowerCase().includes(q)})
-    .sort((a,b)=>filt=='pago'?(b[1].pagoEm||'').localeCompare(a[1].pagoEm||''):(a[1].venc||'').localeCompare(b[1].venc||''))}
+    .sort((a,b)=>ordB=='rec'?(b[1].criado||'').localeCompare(a[1].criado||''):filt=='pago'?(b[1].pagoEm||'').localeCompare(a[1].pagoEm||''):(a[1].venc||'').localeCompare(b[1].venc||''))}
 function renderB(){
   const fx=FAIXAS.find(f=>'faixa:'+f.k==filt);
   $('#chips').innerHTML=FILTS.map(([k,l])=>`<button class="chip" aria-pressed="${filt==k}" data-f="${k}">${l}</button>`).join('')+(fx?`<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">${fx.t} ✕</button>`:'')+(filt.startsWith('dia:')?`<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">Dia ${br(filt.slice(4))} ✕</button>`:'')+(filt.startsWith('semana:')?(f=>{const z=toD(f);z.setDate(z.getDate()+6);return `<button class="chip" aria-pressed="true" data-f="abertos" title="Limpar filtro">Semana ${dm(toD(f))} a ${dm(z)} ✕</button>`})(filt.slice(7)):'');
@@ -140,7 +142,7 @@ function renderB(){
   if(!l.length){$('#tblB').innerHTML=`<div class="empty">${Object.keys(BO).length?'Nenhum boleto neste filtro.':'Nenhum boleto lançado ainda.'}</div>`;return}
   const tot=l.reduce((s,[,b])=>s+(+b.valor||0),0);
   $('#tblB').innerHTML=`<table class="stack"><thead><tr><th>Vencimento</th><th>Nota / emitente</th><th>Parcela</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(([id,b])=>{const n=nfOf(b),s=st(b);
-    return `<tr><td style="white-space:nowrap">${br(b.venc)}</td><td><strong>${nfLabel(n)}</strong><br><span class="m">${esc(n?.emitente||b.banco||'')}</span>${b.linha?`<span class="code" style="display:block">${esc(b.linha)}</span>`:''}</td><td>${esc(b.parcela||'')}</td><td class="num">${money(b.valor)}</td><td><span class="tag ${s.k}">${s.t}</span></td>
+    return `<tr><td style="white-space:nowrap">${br(b.venc)}${ordB=='rec'&&b.criado?`<br><span class="m" style="font-size:13px">${lancado(b)}</span>`:''}</td><td><strong>${nfLabel(n)}</strong><br><span class="m">${esc(n?.emitente||b.banco||'')}</span>${b.linha?`<span class="code" style="display:block">${esc(b.linha)}</span>`:''}</td><td>${esc(b.parcela||'')}</td><td class="num">${money(b.valor)}</td><td><span class="tag ${s.k}">${s.t}</span></td>
     <td><div class="rowacts">${b.pago?`<button class="sm" data-unpay="${id}">Desfazer</button>`:`<button class="sm" data-pay="${id}">Pago</button>`}${b.linha?`<button class="sm" data-copy="${id}">Copiar linha</button>`:''}<button class="sm" data-eb="${id}">Editar</button></div></td></tr>`}).join('')}</tbody>
     <tfoot><tr><td colspan="3">${l.length} ${pl(l.length,'boleto','boletos')}</td><td class="num">${money(tot)}</td><td colspan="2"></td></tr></tfoot></table>`;
 }
@@ -148,10 +150,10 @@ function renderB(){
 function renderN(){
   if(!loaded){$('#tblN').innerHTML='<div class="empty">Carregando…</div>';return}
   const q=$('#qN').value.trim().toLowerCase();
-  const l=Object.entries(NF).filter(([,n])=>!q||[n.numero,n.serie,n.emitente,n.cnpj,n.chave,n.obs].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b[1].emissao||'').localeCompare(a[1].emissao||''));
+  const l=Object.entries(NF).filter(([,n])=>!q||[n.numero,n.serie,n.emitente,n.cnpj,n.chave,n.obs].join(' ').toLowerCase().includes(q)).sort((a,b)=>ordN=='rec'?(b[1].criado||'').localeCompare(a[1].criado||''):(b[1].emissao||'').localeCompare(a[1].emissao||''));
   if(!l.length){$('#tblN').innerHTML=`<div class="empty">${Object.keys(NF).length?'Nenhuma nota encontrada.':'Nenhuma nota fiscal lançada ainda.'}</div>`;return}
   $('#tblN').innerHTML=`<table class="stack"><thead><tr><th>Nota</th><th>Emitente</th><th>Emissão</th><th class="num">Valor</th><th>Boletos</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(([id,n])=>{const s=nfSt(id);
-    return `<tr><td><strong>${nfLabel(n)}</strong>${n.chave?`<span class="code" style="display:block">${esc(n.chave)}</span>`:''}</td><td>${esc(n.emitente)}${n.cnpj?`<br><span class="m">${esc(n.cnpj)}</span>`:''}</td><td>${br(n.emissao)}</td><td class="num">${money(n.valor)}</td>
+    return `<tr><td><strong>${nfLabel(n)}</strong>${ordN=='rec'&&n.criado?`<br><span class="m" style="font-size:13px">${lancado(n)}</span>`:''}${n.chave?`<span class="code" style="display:block">${esc(n.chave)}</span>`:''}</td><td>${esc(n.emitente)}${n.cnpj?`<br><span class="m">${esc(n.cnpj)}</span>`:''}</td><td>${br(n.emissao)}</td><td class="num">${money(n.valor)}</td>
     <td>${s.pagos}/${s.qt} pagos<br><span class="m">${money(s.soma)}</span>${s.qt&&Math.abs(s.dif)>=.01?`<span class="warn">${s.dif>0?'Faltam':'Excedem'} ${money(Math.abs(s.dif))} em boletos</span>`:''}</td>
     <td><span class="tag ${s.k}">${s.t}</span></td><td><div class="rowacts"><button class="sm" data-nb="${id}">+ Boleto</button><button class="sm" data-en="${id}">Editar</button></div></td></tr>`}).join('')}</tbody></table>`;
 }
@@ -297,16 +299,25 @@ function nfForm(id){parcelasSefaz=[];const n=id?NF[id]:{emissao:iso(today())};co
   <div class="w"><label for="chave">Chave de acesso <span class="m">(opcional — escaneie, cole ou digite)</span></label>
     <div class="codebox"><input id="chave" data-first inputmode="numeric" value="${esc(n.chave)}" placeholder="44 dígitos do código de barras da DANFE"><button type="button" id="scanNf">Escanear</button></div>
     <div id="parse" class="parse"></div><div id="sefaz" class="parse"></div></div>
-  <label>Número *<input id="numero" required value="${esc(n.numero)}" inputmode="numeric"></label><label>Série<input id="serie" value="${esc(n.serie)}"></label>
-  <label class="w">Fornecedor / emitente *<input id="emitente" required value="${esc(n.emitente)}"></label>
-  <label>CNPJ<input id="cnpj" value="${esc(n.cnpj)}" inputmode="numeric"></label><label>Data de emissão<input id="emissao" type="date" value="${esc(n.emissao)}"></label>
   <label>Valor total *<input id="valor" required inputmode="decimal" placeholder="0,00" value="${n.valor!=null?String(n.valor).replace('.',','):''}"></label><span></span>
+  <div class="w resumo" id="resumoNf"></div>
+  <div class="w g det" id="det" ${id?'':'hidden'} style="margin:0">
+  <label>Número *<input id="numero" value="${esc(n.numero)}" inputmode="numeric"></label><label>Série<input id="serie" value="${esc(n.serie)}"></label>
+  <label class="w">Fornecedor / emitente *<input id="emitente" value="${esc(n.emitente)}"></label>
+  <label>CNPJ<input id="cnpj" value="${esc(n.cnpj)}" inputmode="numeric"></label><label>Data de emissão<input id="emissao" type="date" value="${esc(n.emissao)}"></label>
   <label class="w">Observações<textarea id="obs" rows="2">${esc(n.obs)}</textarea></label>
   ${id?'':`<details class="w"><summary>Gerar parcelas automaticamente (sem os boletos em mãos)</summary><fieldset style="margin-top:10px"><label class="ck" style="margin-bottom:10px"><input type="checkbox" id="gen"> Criar parcelas</label>
   <div class="g" style="margin:0"><label>Parcelas<input id="parc" type="number" min="1" max="60" value="1"></label><label>Intervalo (dias)<input id="intv" type="number" min="1" value="30"></label>
   <label class="w">1º vencimento<input id="v1" type="date" value="${iso(d1)}"></label></div></fieldset></details>`}
-  </div><div class="foot">${id?`<button type="button" class="dng" id="delNfB">Excluir</button>`:''}<button type="button" id="cancel">Cancelar</button><button class="pri">${id?'Salvar':'Salvar e lançar boletos'}</button></div></form>`);
+  </div></div><div class="foot">${id?`<button type="button" class="dng" id="delNfB">Excluir</button>`:''}<button type="button" id="cancel">Cancelar</button><button class="pri">${id?'Salvar':'Salvar e lançar boletos'}</button></div></form>`);
   $('#cancel').onclick=close;
+  const det=dlg.querySelector('#det');
+  const updResumo=()=>{const el=dlg.querySelector('#resumoNf');if(!el)return;const num=v('numero'),em=v('emitente');
+    if(!det.hidden){el.innerHTML=id?'':`<button type="button" class="link" data-tog-det>Ocultar detalhes</button>`;return}
+    el.innerHTML=(num||em)?`<div class="resbox"><div><strong>${esc(em||'Fornecedor não identificado')}</strong><br><span class="m">${num?`NF ${esc(num)}${v('serie')?' série '+esc(v('serie')):''}`:'Sem número'}${v('emissao')?' · emitida em '+br(v('emissao')):''}</span></div><button type="button" class="link" data-tog-det>Editar detalhes</button></div>`
+      :`<button type="button" class="link" data-tog-det>Não tem a chave? Preencher à mão</button>`};
+  dlg.querySelector('#f').addEventListener('click',e=>{if(e.target.closest('[data-tog-det]')){det.hidden=!det.hidden;updResumo();if(!det.hidden)dlg.querySelector(v('numero')?'#emitente':'#numero')?.focus()}});
+  dlg.querySelector('#f').addEventListener('input',e=>{if(e.target.closest('#det'))updResumo()});
   const ch=dlg.querySelector('#chave');noEnter(ch);
   const onChave=async()=>{const r=Codigos.lerChave(ch.value);
     if(!r.ok){parseMsg(r.erro?'bad':'',esc(r.erro));return}
@@ -314,25 +325,27 @@ function nfForm(id){parcelasSefaz=[];const n=id?NF[id]:{emissao:iso(today())};co
     const dup=Object.entries(NF).find(([k,x])=>k!=id&&x.chave==r.chave);
     setv('numero',r.numero);setv('serie',r.serie);setv('cnpj',r.cnpjFmt);
     const e=toD(v('emissao')),t=today();if(!id&&(!e||e.getMonth()+1!=r.mes||e.getFullYear()!=r.ano))setv('emissao',(t.getMonth()+1==r.mes&&t.getFullYear()==r.ano)?iso(t):`${r.ano}-${String(r.mes).padStart(2,'0')}-01`);
+    updResumo();
     parseMsg(r.valida?'ok':'bad',`${r.valida?'Chave válida':'Atenção: o dígito verificador não confere — confira a chave'} · ${r.modelo} ${esc(r.numero)} série ${esc(r.serie)} · ${r.uf} · ${String(r.mes).padStart(2,'0')}/${r.ano}`+
       (dup?`<br><strong>Esta nota já foi lançada.</strong> <button type="button" class="link" data-open-nf="${dup[0]}">Abrir a nota</button>`:''));
     const sz=dlg.querySelector('#sefaz');parcelasSefaz=[];
     if(CERT&&!id&&!dup&&r.valida){sz.className='parse';sz.textContent='Buscando a nota na SEFAZ…';const vEl=dlg.querySelector('#valor');if(vEl&&!vEl.value)vEl.placeholder='Buscando…';
       const res=await buscarSefaz(r.chave);if(ch.value!=r.chave||!dlg.querySelector('#sefaz'))return;if(vEl)vEl.placeholder='0,00';
       if(res.nota){const nt=res.nota;
-        if(nt.valor>0)setv('valor',nt.valor.toFixed(2).replace('.',','));if(nt.emitente)setv('emitente',nt.fantasia||nt.emitente);if(nt.emissao)setv('emissao',nt.emissao);
+        if(nt.valor>0)setv('valor',nt.valor.toFixed(2).replace('.',','));if(nt.emitente)setv('emitente',nt.fantasia||nt.emitente);if(nt.emissao)setv('emissao',nt.emissao);updResumo();
         parcelasSefaz=(nt.parcelas||[]).filter(p=>p.vencimento&&p.valor>0);
         sz.className='parse ok';sz.innerHTML=`Dados da SEFAZ: ${esc(nt.emitente)} · ${money(nt.valor)}${nt.situacao&&nt.situacao!='autorizada'?` · <strong style="color:var(--mag)">nota ${esc(nt.situacao)}</strong>`:''}`+
           (parcelasSefaz.length?`<br><label class="ck" style="font-weight:400;margin-top:6px"><input type="checkbox" id="usarParc" checked> Criar ${parcelasSefaz.length} ${pl(parcelasSefaz.length,'parcela','parcelas')} da nota (${parcelasSefaz.map(p=>br(p.vencimento)+' '+money(p.valor)).join(' · ')}) — depois é só escanear cada boleto</label>`:'');
         if(!parcelasSefaz.length)dlg.querySelector('#f button.pri')?.focus();return}
       sz.className=res.msg?'parse bad':'parse';sz.textContent=res.msg||''}
-    if(!v('emitente')){setv('emitente','');dlg.querySelector('#emitente').placeholder='Buscando fornecedor…';const nome=await nomeFornecedor(r.cnpj);const el=dlg.querySelector('#emitente');if(el){el.placeholder='';if(nome&&!el.value)el.value=nome}}
+    if(!v('emitente')){setv('emitente','');dlg.querySelector('#emitente').placeholder='Buscando fornecedor…';const nome=await nomeFornecedor(r.cnpj);const el=dlg.querySelector('#emitente');if(el){el.placeholder='';if(nome&&!el.value)el.value=nome;updResumo()}}
     if(!v('valor'))dlg.querySelector('#valor')?.focus()};
   ch.addEventListener('input',onChave);
-  if(n.chave)onChave();
+  if(n.chave)onChave();else updResumo();
   $('#scanNf').onclick=()=>scan('Escanear a nota (DANFE)',d=>{const r=Codigos.lerChave(d);if(!r.ok||!r.valida)return false;ch.value=d;onChave();return true});
   if(id)$('#delNfB').onclick=()=>{const q=bosOf(id).length;confirmDlg(`Excluir ${nfLabel(n)}${q?` e ${q} ${pl(q,'boleto vinculado','boletos vinculados')}`:''}?`,async()=>{await delNf(id);toast('Nota excluída')})};
   $('#f').onsubmit=async e=>{e.preventDefault();const val=parseVal(v('valor'));if(isNaN(val)){toast('Valor inválido');return}
+    if(!v('numero')||!v('emitente')){det.hidden=false;updResumo();dlg.querySelector(v('numero')?'#emitente':'#numero').focus();toast('Preencha o número da nota e o fornecedor');return}
     const chave=v('chave').replace(/\D/g,'');if(chave&&chave.length!=44){toast('A chave de acesso deve ter 44 dígitos (ou deixe em branco)');return}
     const nid=id||uid();const obj={numero:v('numero'),serie:v('serie'),emitente:v('emitente'),cnpj:v('cnpj'),emissao:v('emissao'),valor:val,chave,obs:v('obs')};
     busy(true);
@@ -357,10 +370,11 @@ function boForm(id,nfeId){const b=id?BO[id]:{nfeId:nfeId||'',venc:'',pago:false}
     <div id="parse" class="parse"></div></div>
   <label>Valor *<input id="valor" required inputmode="decimal" placeholder="0,00" value="${b.valor!=null?String(b.valor).replace('.',','):''}"></label>
   <label>Vencimento *<input id="venc" type="date" required value="${esc(b.venc)}"></label>
+  <details class="w maisdet" ${id?'open':''}><summary>Mais detalhes (parcela, banco, pagamento, observações)</summary><div class="g" style="margin:10px 0 0">
   <label>Parcela<input id="parcela" placeholder="ex.: 1/3" value="${esc(b.parcela)}"></label><label>Banco / beneficiário<input id="banco" value="${esc(b.banco)}"></label>
   <label class="ck w"><input type="checkbox" id="pago" ${b.pago?'checked':''}> Pago</label>
   <label>Data do pagamento<input id="pagoEm" type="date" value="${esc(b.pagoEm)}"></label><span></span>
-  <label class="w">Observações<textarea id="obs" rows="2">${esc(b.obs)}</textarea></label>
+  <label class="w">Observações<textarea id="obs" rows="2">${esc(b.obs)}</textarea></label></div></details>
   </div><div class="foot">${id?`<button type="button" class="dng" id="delBoB">Excluir</button>`:''}<button type="button" id="cancel">${id?'Cancelar':'Fechar'}</button>${id?'':`<button type="button" id="saveNext">Salvar e próximo boleto</button>`}<button class="pri">Salvar</button></div></form>`);
   $('#cancel').onclick=close;
   const sel=dlg.querySelector('#nfeId');
@@ -420,6 +434,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-pay]
 $('#addNf').onclick=()=>nfForm();
 $('#addBo').onclick=()=>boForm();
 $('#qB').oninput=renderB;$('#qN').oninput=renderN;
+$('#ordB').value=ordB;$('#ordN').value=ordN;
+$('#ordB').onchange=e=>{ordB=e.target.value;ls.set('nfe.ordB',ordB);renderB()};
+$('#ordN').onchange=e=>{ordN=e.target.value;ls.set('nfe.ordN',ordN);renderN()};
+$('#irLista').onclick=()=>{ordB='rec';ordN='rec';ls.set('nfe.ordB',ordB);ls.set('nfe.ordN',ordN);$('#ordB').value='rec';$('#ordN').value='rec';filt='todos';render();$('#lista').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})};
 $('#alertDays').onchange=e=>{alertDays=Math.max(1,Math.min(60,+e.target.value||7));e.target.value=alertDays;ls.set('nfe.alert',alertDays);ls.set('nfe.notified','');render()};
 const setTab=k=>{$('#tabB').setAttribute('aria-selected',k=='B');$('#tabN').setAttribute('aria-selected',k=='N');$('#paneB').hidden=k!='B';$('#paneN').hidden=k!='N'};
 $('#tabB').onclick=()=>setTab('B');$('#tabN').onclick=()=>setTab('N');
