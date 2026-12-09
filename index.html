@@ -55,40 +55,80 @@
 
 <!-- App -->
 <div id="vApp" hidden>
-<section class="band top"><div class="in">
-  <div class="head">
-    <div><h1 id="finding">Controle de NF-e e boletos</h1><p class="sub" id="status">Carregando dados…</p></div>
-    <div class="acts"><button class="pri" id="addNf">+ Nota fiscal</button><button id="addBo">+ Boleto</button><button id="irLista">Últimos lançados ↓</button><button id="install" hidden>Instalar app</button><button id="certBtn" title="Certificado digital">Certificado</button><button id="logout" title="Sair">Sair</button></div>
-  </div>
-  <div id="noteBox"></div>
-  <div class="hero">
-    <div class="map"><h2 class="agh">Quando vence cada pagamento</h2><p class="sub" style="font-size:14px;margin:0 0 10px">Toque em uma linha para ver os boletos.</p><div class="agenda" id="agenda"></div></div>
-    <div class="lado"><section class="semana" id="semana" aria-label="Boletos da semana"></section><div class="kpis" id="kpis"></div></div>
-  </div>
-</div></section>
+<header class="topo"><div class="topo-in">
+  <div class="marca"><img src="icons/icon-192.png" alt="" width="40" height="40"><div><span class="m" id="ola">Olá!</span><strong>Contas da loja</strong></div></div>
+  <div class="topo-dir"><span class="m status" id="status">Carregando…</span><button class="maisbtn" data-go="mais" aria-label="Mais opções"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/></svg></button></div>
+</div></header>
 
-<section class="band"><div class="in">
-  <div class="head" style="margin-bottom:6px"><h2 class="hic"><span class="hi"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span>Atenção: contas para pagar</h2>
-    <div class="acts" style="align-items:center">
-      <label class="ck" style="font-weight:400">Avisar com <input id="alertDays" type="number" min="1" max="60" style="width:76px"> dias de antecedência</label>
-      <button class="sm" id="notifBtn" hidden>Ativar notificações</button>
-    </div></div>
-  <div class="al" id="alerts"></div>
-</div></section>
+<main class="telas">
+  <!-- INÍCIO -->
+  <section class="tela" id="t-inicio" aria-label="Início">
+    <div id="noteBox"></div>
+    <div class="destaque">
+      <span class="dl">Falta pagar esta semana</span>
+      <b id="hSemana">—</b>
+      <span class="ds" id="hSemanaSub"></span>
+      <button class="dbtn" data-go="agenda">Ver agenda da semana <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+    <p class="finding" id="finding"></p>
+    <div class="atalhos">
+      <button id="addNf"><span class="ai2"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></svg></span>Nova nota</button>
+      <button id="addBo"><span class="ai2"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6.5 9v6M9 9v6M11 9v6M14 9v6M16 9v6M18 9v6"/></svg></span>Novo boleto</button>
+      <button id="atalhoAgenda" data-go="agenda"><span class="ai2"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Agenda</button>
+      <button id="irLista"><span class="ai2"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>Últimos lançados</button>
+    </div>
+    <div class="secao">
+      <h2 class="sec"><span class="si alerta"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span>Contas para pagar<button class="link vermais" data-go="boletos">Ver todas</button></h2>
+      <div id="alerts"></div>
+    </div>
+    <div class="secao">
+      <h2 class="sec"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span>Resumo</h2>
+      <div class="kpis" id="kpis"></div>
+    </div>
+  </section>
 
-<section class="band" style="padding-top:0" id="lista"><div class="in">
-  <div class="tabs" role="tablist"><button role="tab" id="tabB" aria-selected="true">Boletos</button><button role="tab" id="tabN" aria-selected="false">Notas fiscais</button></div>
-  <div id="paneB">
-    <div class="bar" id="chips"></div>
-    <div class="bar"><input id="qB" type="search" placeholder="Buscar emitente, nº da nota, banco…"><select id="ordB" class="ord" aria-label="Ordenar boletos"><option value="venc">Ordenar por vencimento</option><option value="rec">Últimos lançados primeiro</option></select><button class="sm" id="csv">Exportar CSV</button></div>
+  <!-- AGENDA -->
+  <section class="tela" id="t-agenda" hidden aria-label="Agenda">
+    <h1 class="tt">Agenda de pagamentos</h1>
+    <div class="painel"><section class="semana" id="semana" aria-label="Boletos da semana"></section></div>
+    <div class="painel"><h2 class="sec"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>Quando vence cada pagamento</h2><p class="sub dica">Toque em um período para ver os boletos.</p><div class="agenda" id="agenda"></div></div>
+  </section>
+
+  <!-- BOLETOS -->
+  <section class="tela" id="t-boletos" hidden aria-label="Boletos">
+    <h1 class="tt">Boletos</h1>
+    <div class="bar chips" id="chips"></div>
+    <div class="bar"><input id="qB" type="search" placeholder="Buscar fornecedor, nº da nota, banco…"><select id="ordB" class="ord" aria-label="Ordenar boletos"><option value="venc">Por vencimento</option><option value="rec">Últimos lançados</option></select></div>
     <div id="tblB"></div>
-  </div>
-  <div id="paneN" hidden>
-    <div class="bar"><input id="qN" type="search" placeholder="Buscar nº, emitente, CNPJ, chave…"><select id="ordN" class="ord" aria-label="Ordenar notas"><option value="emissao">Ordenar por data de emissão</option><option value="rec">Últimos lançados primeiro</option></select></div>
+  </section>
+
+  <!-- NOTAS -->
+  <section class="tela" id="t-notas" hidden aria-label="Notas fiscais">
+    <h1 class="tt">Notas fiscais</h1>
+    <div class="bar"><input id="qN" type="search" placeholder="Buscar nº, fornecedor, CNPJ…"><select id="ordN" class="ord" aria-label="Ordenar notas"><option value="emissao">Por data de emissão</option><option value="rec">Últimos lançados</option></select></div>
     <div id="tblN"></div>
-  </div>
-  <p class="who" id="who" style="margin-top:28px"></p>
-</div></section>
+  </section>
+
+  <!-- MAIS -->
+  <section class="tela" id="t-mais" hidden aria-label="Mais opções">
+    <h1 class="tt">Mais opções</h1>
+    <div class="lista-op">
+      <button class="op" id="certBtn"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2 2"/></svg></span><span><strong>Certificado digital</strong><span class="m">Para buscar o valor da nota na SEFAZ</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+      <div class="op"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></span><span><strong>Avisos de vencimento</strong><span class="m"><label class="ck" style="font-weight:400">Avisar com <input id="alertDays" type="number" min="1" max="60" style="width:72px;min-height:38px"> dias de antecedência</label></span><button class="sm" id="notifBtn" hidden style="margin-top:8px">Ativar notificações no celular</button></span></div>
+      <button class="op" id="csv"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></span><span><strong>Exportar boletos</strong><span class="m">Planilha CSV para abrir no Excel</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button class="op" id="install" hidden><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9.5 11.5 12 14l2.5-2.5"/></svg></span><span><strong>Instalar o app</strong><span class="m">Ícone na tela inicial</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button class="op sair" id="logout"><span class="si"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 16.5 4.5 12 9 7.5M4.5 12H15"/></svg></span><span><strong>Sair da conta</strong><span class="m" id="who"></span></span></button>
+    </div>
+  </section>
+</main>
+
+<nav class="navb" aria-label="Menu">
+  <button data-go="inicio"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Início</span></button>
+  <button data-go="agenda"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Agenda</span></button>
+  <button class="navfab" id="fab" aria-label="Lançar nota ou boleto"><span class="fabc"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span>Lançar</span></button>
+  <button data-go="boletos"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6.5 9v6M9 9v6M11 9v6M14 9v6M16 9v6M18 9v6"/></svg><span>Boletos</span></button>
+  <button data-go="notas"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></svg><span>Notas</span></button>
+</nav>
 </div>
 
 <div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" id="dlg"></div></div>
