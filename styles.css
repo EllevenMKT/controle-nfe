@@ -237,3 +237,20 @@ div.op{cursor:default}.op:last-child{border-bottom:0}.op:hover{background:color-
 .maisbtn{all:unset;box-sizing:border-box;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);cursor:pointer}
 .maisbtn .ico{width:24px;height:24px}.maisbtn:focus-visible{outline:3px solid var(--sea2)}
 @media(max-width:420px){.status{display:none}}
+/* aviso de parcelas da nota */
+.avisoParc{margin-top:10px;border:2px solid var(--brown);border-radius:16px;padding:14px;background:color-mix(in srgb,var(--brown) 7%,var(--card));color:var(--ink)}
+.apTop{display:flex;align-items:center;gap:10px;font-size:16px;color:var(--brown)}.apTop strong{color:var(--ink)}
+.apList{list-style:none;margin:10px 0;padding:0;display:grid;gap:4px}
+.apList li{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.apList li span:nth-child(2){color:var(--mute)}.apList strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.apCk{align-items:flex-start;font-weight:600}.apCk input{margin-top:2px}
+.apObs{margin:8px 0 0;font-size:14px;color:var(--mute)}
+.okbox{display:flex;gap:12px;align-items:flex-start;background:color-mix(in srgb,var(--ok) 12%,var(--card));border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);color:var(--ink);border-radius:16px;padding:14px;margin:8px 0 6px}
+.okbox>.ico{color:var(--ok);width:28px;height:28px}.okbox div{display:flex;flex-direction:column;gap:2px}.okbox span{font-size:14px;color:var(--mute)}
+.parcbox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card)}
+.parcbox ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
+.parcbox li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px;border-radius:10px;font-size:15px}
+.parcbox li .pst{grid-column:1/-1;font-size:13px;font-weight:700;display:flex;align-items:center;gap:4px}.parcbox .ico{width:16px;height:16px}
+.pst.ok{color:var(--ok)}.pst.falta{color:var(--brown)}
+.parcbox li.alvo{background:color-mix(in srgb,var(--sea) 45%,transparent);outline:2px solid var(--sea2)}
+.toast{bottom:auto;top:calc(12px + env(safe-area-inset-top));box-shadow:0 10px 30px -10px rgb(0 0 0/.4)}

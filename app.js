@@ -390,8 +390,14 @@ function nfForm(id){parcelasSefaz=[];const n=id?NF[id]:{emissao:iso(today())};co
         if(nt.valor>0)setv('valor',nt.valor.toFixed(2).replace('.',','));if(nt.emitente)setv('emitente',nt.fantasia||nt.emitente);if(nt.emissao)setv('emissao',nt.emissao);updResumo();
         parcelasSefaz=(nt.parcelas||[]).filter(p=>p.vencimento&&p.valor>0);
         sz.className='parse ok';sz.innerHTML=`Dados da SEFAZ: ${esc(nt.emitente)} · ${money(nt.valor)}${nt.situacao&&nt.situacao!='autorizada'?` · <strong style="color:var(--mag)">nota ${esc(nt.situacao)}</strong>`:''}`+
-          (parcelasSefaz.length?`<br><label class="ck" style="font-weight:400;margin-top:6px"><input type="checkbox" id="usarParc" checked> Criar ${parcelasSefaz.length} ${pl(parcelasSefaz.length,'parcela','parcelas')} da nota (${parcelasSefaz.map(p=>br(p.vencimento)+' '+money(p.valor)).join(' · ')}) — depois é só escanear cada boleto</label>`:'');
-        if(!parcelasSefaz.length)dlg.querySelector('#f button.pri')?.focus();return}
+          (parcelasSefaz.length?`<div class="avisoParc"><div class="apTop">${ic('boleto')}<strong>Esta nota tem ${parcelasSefaz.length} ${pl(parcelasSefaz.length,'parcela','parcelas')} para pagar</strong></div>
+            <ul class="apList">${parcelasSefaz.map((p,i)=>`<li><span>Parcela ${i+1}${parcelasSefaz.length>1?'/'+parcelasSefaz.length:''}</span><span>vence ${br(p.vencimento)}</span><strong>${money(p.valor)}</strong></li>`).join('')}</ul>
+            <label class="ck apCk"><input type="checkbox" id="usarParc" checked> <span>Ao salvar, lançar ${pl(parcelasSefaz.length,'esta parcela','estas parcelas')} como ${pl(parcelasSefaz.length,'boleto','boletos')} automaticamente</span></label>
+            <p class="apObs">Depois é só escanear cada boleto de papel: o app completa a parcela certa com o código para pagamento.</p></div>`:'');
+        const bt=dlg.querySelector('#f button.pri'),up=dlg.querySelector('#usarParc');
+        const txt=()=>{if(bt)bt.textContent=up&&up.checked?`Salvar e lançar ${parcelasSefaz.length} ${pl(parcelasSefaz.length,'parcela','parcelas')}`:'Salvar e lançar boletos'};
+        if(up)up.onchange=txt;txt();
+        if(!parcelasSefaz.length)bt?.focus();return}
       sz.className=res.msg?'parse bad':'parse';sz.textContent=res.msg||''}
     if(!v('emitente')){setv('emitente','');dlg.querySelector('#emitente').placeholder='Buscando fornecedor…';const nome=await nomeFornecedor(r.cnpj);const el=dlg.querySelector('#emitente');if(el){el.placeholder='';if(nome&&!el.value)el.value=nome;updResumo()}}
     if(!v('valor'))dlg.querySelector('#valor')?.focus()};
@@ -411,15 +417,16 @@ function nfForm(id){parcelasSefaz=[];const n=id?NF[id]:{emissao:iso(today())};co
         await putBos(list)}
       if(!id&&!gerou&&parcelasSefaz.length&&dlg.querySelector('#usarParc')?.checked){gerou=true;const q=parcelasSefaz.length;
         await putBos(parcelasSefaz.map((p,i)=>[uid(),{nfeId:nid,parcela:q>1?`${i+1}/${q}`:'',valor:p.valor,venc:p.vencimento,banco:'',linha:'',pago:false,pagoEm:'',obs:''}]));
-        toast('Nota e parcelas lançadas');boForm(null,nid);return}
+        toast(`Nota salva e ${q} ${pl(q,'parcela lançada','parcelas lançadas')}`);boForm(null,nid,{lancadas:q});return}
       toast(id?'Nota atualizada':'Nota lançada');if(!id&&!gerou)boForm(null,nid);else close()}catch(e){busy(false)}};
 }
 
-function boForm(id,nfeId){const b=id?BO[id]:{nfeId:nfeId||'',venc:'',pago:false};
+function boForm(id,nfeId,opt={}){const b=id?BO[id]:{nfeId:nfeId||'',venc:'',pago:false};
   const opts=Object.entries(NF).sort((a,c)=>(c[1].emissao||'').localeCompare(a[1].emissao||'')).map(([k,n])=>`<option value="${k}" ${k==b.nfeId?'selected':''}>${nfLabel(n)} — ${esc(n.emitente)}</option>`).join('');
   const qtd=nid=>bosOf(nid).filter(([k])=>k!=id).length;
-  open(`<h2>${id?'Editar boleto':'Novo boleto'}</h2><form id="f" autocomplete="off"><div class="g">
+  open(`<h2>${id?'Editar boleto':'Novo boleto'}</h2>${opt.lancadas?`<div class="okbox">${ic('check')}<div><strong>${opt.lancadas} ${pl(opt.lancadas,'parcela desta nota já foi lançada','parcelas desta nota já foram lançadas')}</strong><span>Agora escaneie cada boleto de papel para completar o código de pagamento.</span></div></div>`:''}<form id="f" autocomplete="off"><div class="g">
   <label class="w">Nota fiscal vinculada<select id="nfeId"><option value="">— sem nota —</option>${opts}</select><span class="m" id="falta" style="font-weight:400"></span></label>
+  <div class="w" id="parcNota"></div>
   <div class="w">${id?'':`<button type="button" class="bigscan" id="scanBo">${ic('camera')}<span><strong>Escanear o boleto</strong><span>Aponte a câmera para o código de barras</span></span></button>`}
     <label for="linha">${id?'Código do boleto':'Ou cole a linha digitável / use o leitor'}</label>
     <div class="codebox"><input id="linha" data-first inputmode="numeric" value="${esc(b.linha)}" placeholder="Ou cole a linha digitável aqui">${id?'<button type="button" id="scanBo">Escanear</button>':''}</div>
@@ -435,9 +442,13 @@ function boForm(id,nfeId){const b=id?BO[id]:{nfeId:nfeId||'',venc:'',pago:false}
   $('#cancel').onclick=close;
   const sel=dlg.querySelector('#nfeId');
   const falta=()=>{const nid=sel.value,el=dlg.querySelector('#falta');if(!nid){el.textContent='';return}const n=NF[nid],soma=bosOf(nid).filter(([k])=>k!=id).reduce((s,[,x])=>s+(+x.valor||0),0),f=Math.round(((+n.valor||0)-soma)*100)/100;
-    el.textContent=` ${qtd(nid)} ${pl(qtd(nid),'boleto lançado','boletos lançados')} · ${f>0?'faltam '+money(f)+' para fechar a nota':f<0?'boletos já passam '+money(-f)+' do valor da nota':'nota completa'}`;};
-  sel.onchange=falta;falta();
+    el.textContent=` ${qtd(nid)} ${pl(qtd(nid),'boleto lançado','boletos lançados')} · ${f>0?'faltam '+money(f)+' para fechar a nota':f<0?'boletos já passam '+money(-f)+' do valor da nota':'nota completa'}`;listaParc()};
+  const listaParc=()=>{const box=dlg.querySelector('#parcNota');if(!box)return;const nid=sel.value;
+    const ps=nid?bosOf(nid).filter(([k])=>k!=id).sort((a,c)=>(a[1].venc||'').localeCompare(c[1].venc||'')):[];
+    if(!ps.length||id){box.innerHTML='';return}
+    box.innerHTML=`<div class="parcbox"><strong>Boletos desta nota</strong><ul>${ps.map(([k,x])=>`<li class="${k==matchId?'alvo':''}"><span>${esc(x.parcela||'Boleto')} · ${br(x.venc)}</span><span>${money(x.valor)}</span><span class="pst ${x.pago?'ok':x.linha?'ok':'falta'}">${x.pago?ic('check')+' pago':x.linha?ic('check')+' com código':ic('relogio')+' falta o código'}</span></li>`).join('')}</ul></div>`};
   let matchId=null;
+  sel.onchange=falta;falta();
   const li=dlg.querySelector('#linha');noEnter(li);
   const onCode=()=>{const r=Codigos.lerBoleto(li.value);
     if(!r.ok){parseMsg(r.erro?'bad':'',esc(r.erro));return}
@@ -449,7 +460,7 @@ function boForm(id,nfeId){const b=id?BO[id]:{nfeId:nfeId||'',venc:'',pago:false}
       if(m){matchId=m[0];if(m[1].parcela&&!v('parcela'))setv('parcela',m[1].parcela)}}
     parseMsg(r.valida?'ok':'bad',`${r.valida?'Código válido':'Atenção: os dígitos verificadores não conferem — confira o código'} · ${esc(r.banco||'Convênio')} · ${r.valor>0?money(r.valor):'valor não informado'} · ${r.venc?'vence '+br(r.venc):'sem vencimento no código'}`+
       (dup?`<br><strong>Este boleto já foi lançado</strong> (${esc(nfLabel(nfOf(dup[1])))}, ${br(dup[1].venc)}).`:'')+
-      (matchId?`<br>Vai completar a parcela ${esc(BO[matchId].parcela||'')} desta nota, que já estava lançada.`:''))};
+      (matchId?`<br>Vai completar a parcela ${esc(BO[matchId].parcela||'')} desta nota, que já estava lançada.`:''));listaParc()};
   li.addEventListener('input',onCode);if(b.linha)onCode();
   $('#scanBo').onclick=()=>scan('Escanear o boleto',d=>{const r=Codigos.lerBoleto(d);if(!r.ok||!r.valida)return false;li.value=d;onCode();return true});
   $('#pago').onchange=e=>{if(e.target.checked&&!v('pagoEm'))$('#pagoEm').value=iso(today())};
